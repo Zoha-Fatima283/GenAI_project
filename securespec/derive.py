@@ -6,6 +6,7 @@ from securespec.asvs_index import load_asvs
 from securespec.capabilities import extract_capabilities
 from securespec.retrieval import HybridRetriever
 from securespec.schemas import AsvsRequirement
+from securespec.rerank import RERANK_POOL, get_reranker, rerank_hits
 
 TAGGED_PATH = Path("data/asvs_tagged.jsonl")
 BASE_PATH = Path("data/asvs_v5.jsonl")
@@ -40,12 +41,20 @@ def build_query(description: str, tags: List[str]) -> str:
 
 
 def derive_candidates(description: str, max_level: int = 3, top_k: int = 20,
-                      retriever: Optional[HybridRetriever] = None, call=None) -> CandidateSet:
+                      retriever: Optional[HybridRetriever] = None, call=None,
+                      rerank: bool = False, reranker=None) -> CandidateSet:
     tags, rejected = extract_capabilities(description, call=call)
     retriever = retriever or default_retriever()
-    res = retriever.search(build_query(description, tags), tags=tags, max_level=max_level, top_k=top_k)
+    query = build_query(description, tags)
+    if rerank:
+        res = retriever.search(query, tags=tags, max_level=max_level,
+                               top_k=RERANK_POOL, min_pool=top_k)
+        hits = rerank_hits(description, res.hits, reranker or get_reranker(), top_k=top_k)
+    else:
+        res = retriever.search(query, tags=tags, max_level=max_level, top_k=top_k)
+        hits = res.hits
     return CandidateSet(
         capabilities=tags, rejected_tags=rejected,
         tag_filter_applied=res.tag_filter_applied, tag_filter_fallback=res.tag_filter_fallback,
         candidates=[Candidate(requirement=h.req, score=h.score, bm25_rank=h.bm25_rank,
-                              dense_rank=h.dense_rank) for h in res.hits])
+                              dense_rank=h.dense_rank, rerank_score=h.rerank_score) for h in hits])
