@@ -53,7 +53,7 @@ class Hit:
     score: float
     bm25_rank: Optional[int] = None
     dense_rank: Optional[int] = None
-
+    rerank_score: Optional[float] = None
 
 @dataclass
 class SearchResult:

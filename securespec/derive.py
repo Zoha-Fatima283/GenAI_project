@@ -16,6 +16,7 @@ class Candidate(BaseModel):
     score: float
     bm25_rank: Optional[int] = None
     dense_rank: Optional[int] = None
+    rerank_score: Optional[float] = None
 
 
 class CandidateSet(BaseModel):
