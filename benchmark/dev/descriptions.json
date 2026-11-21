@@ -1,0 +1,136 @@
+[
+    {
+        "id": "dev-01",
+        "description": "Users can access another customer's invoice by changing the invoice ID in the URL. Ensure every requested record is checked against the authenticated user's permissions.",
+        "gold_ids": [
+            "v5.0.0-8.2.2",
+            "v5.0.0-8.3.3",
+            "v5.0.0-8.3.1"
+        ]
+    },
+    {
+        "id": "dev-02",
+        "description": "The application exposes administrative functions through API endpoints. Restrict each sensitive function to users who have explicitly been granted the required permissions.",
+        "gold_ids": [
+            "v5.0.0-8.2.1",
+            "v5.0.0-8.3.1"
+        ]
+    },
+    {
+        "id": "dev-03",
+        "description": "A user can modify fields such as account balance or account status by submitting additional properties in an API request. Enforce field-level authorization.",
+        "gold_ids": [
+            "v5.0.0-8.2.3",
+            "v5.0.0-8.2.2",
+            "v5.0.0-8.3.1"
+        ]
+    },
+    {
+        "id": "dev-04",
+        "description": "Authorization checks currently happen only in frontend JavaScript. Move enforcement to a trusted backend service layer so users cannot bypass access controls.",
+        "gold_ids": [
+            "v5.0.0-8.3.1",
+            "v5.0.0-8.2.1"
+        ]
+    },
+    {
+        "id": "dev-05",
+        "description": "A backend service retrieves customer data on behalf of a logged-in user. Ensure the downstream service checks the original user's permissions rather than trusting the calling service's identity.",
+        "gold_ids": [
+            "v5.0.0-8.3.3",
+            "v5.0.0-8.2.2"
+        ]
+    },
+    {
+        "id": "dev-06",
+        "description": "The application requires users to authenticate before accessing protected functionality. Use multi-factor authentication or an approved combination of authentication mechanisms.",
+        "gold_ids": [
+            "v5.0.0-6.3.3"
+        ]
+    },
+    {
+        "id": "dev-08",
+        "description": "After successful login or re-authentication, issue a fresh session token and invalidate the previous session token to prevent session fixation.",
+        "gold_ids": [
+            "v5.0.0-7.2.4"
+        ]
+    },
+    {
+        "id": "dev-10",
+        "description": "The application builds SQL queries using values supplied by users. Use parameterized queries or a suitable ORM to prevent SQL injection.",
+        "gold_ids": [
+            "v5.0.0-1.2.4"
+        ]
+    },
+    {
+        "id": "dev-11",
+        "description": "An upload endpoint accepts arbitrarily large files. Enforce file size limits so uploads cannot exhaust server resources or cause denial of service.",
+        "gold_ids": [
+            "v5.0.0-5.2.1",
+            "v5.0.0-5.1.1"
+        ]
+    },
+    {
+        "id": "dev-12",
+        "description": "Validate uploaded files by checking that their extensions match their actual contents. Do not trust the filename or the content type supplied by the client.",
+        "gold_ids": [
+            "v5.0.0-5.2.2",
+            "v5.0.0-5.1.1"
+        ]
+    },
+    {
+        "id": "dev-13",
+        "description": "Files uploaded by users are stored in a publicly accessible directory. Ensure uploaded files cannot execute as server-side scripts when accessed directly.",
+        "gold_ids": [
+            "v5.0.0-5.3.1",
+            "v5.0.0-5.1.1"
+        ]
+    },
+    {
+        "id": "dev-14",
+        "description": "The application uses user-provided filenames when constructing filesystem paths. Generate trusted filenames or strictly validate and sanitize user-controlled path data to prevent path traversal.",
+        "gold_ids": [
+            "v5.0.0-5.3.2"
+        ]
+    },
+    {
+        "id": "dev-16",
+        "description": "The backend retrieves data from external URLs. Prevent automatic redirect following unless redirects are explicitly required and safe for that feature.",
+        "gold_ids": [
+            "v5.0.0-15.3.2",
+            "v5.0.0-13.2.4",
+            "v5.0.0-13.2.5"
+        ]
+    },
+    {
+        "id": "dev-17",
+        "description": "Database passwords, API keys, and cryptographic keys must not be hardcoded in source code or packaged into application builds. Store and manage them using a secrets management solution.",
+        "gold_ids": [
+            "v5.0.0-13.3.1",
+            "v5.0.0-13.3.2"
+        ]
+    },
+    {
+        "id": "dev-18",
+        "description": "Limit access to production secrets so that each service and operator can retrieve only the secrets required for their responsibilities.",
+        "gold_ids": [
+            "v5.0.0-13.3.2",
+            "v5.0.0-13.3.1"
+        ]
+    },
+    {
+        "id": "dev-19",
+        "description": "Configure application secrets to expire and rotate according to a documented schedule instead of allowing credentials and keys to remain valid indefinitely.",
+        "gold_ids": [
+            "v5.0.0-13.3.4",
+            "v5.0.0-13.3.1"
+        ]
+    },
+    {
+        "id": "dev-20",
+        "description": "A payment operation updates several business records. Ensure the operation either completes fully or rolls back to the previous consistent state if any part fails.",
+        "gold_ids": [
+            "v5.0.0-2.3.3"
+        ]
+    }
+]
