@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 data/*.jsonl
 *.pyc
+!data/asvs_tagged.jsonl
