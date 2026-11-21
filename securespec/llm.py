@@ -4,6 +4,7 @@
 from typing import Callable, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
+
 from securespec.config import settings
 
 T = TypeVar("T", bound=BaseModel)
@@ -17,33 +18,46 @@ def _call_gemini(
     prompt: str,
     system: str,
     schema: Type[BaseModel],
-    model: str
+    model: str,
 ) -> str:
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=settings.gemini_api_key)
-
-    resp = client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=system or None,
-            response_mime_type="application/json",
-            response_schema=schema,
-            temperature=0,
+    client = genai.Client(
+        api_key=settings.gemini_api_key.get_secret_value(),
+        http_options=types.HttpOptions(
+            timeout=settings.llm_timeout_s * 1000,
+            retry_options=types.HttpRetryOptions(
+                attempts=settings.llm_max_attempts,
+            ),
         ),
     )
 
-    return resp.text
+    try:
+        resp = client.models.generate_content(
+            model=model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system or None,
+                response_mime_type="application/json",
+                response_schema=schema,
+                temperature=0,
+            ),
+        )
 
+        if not resp.text:
+            raise LLMError("Gemini returned an empty response.")
 
+        return resp.text
+
+    finally:
+        client.close()
 def generate_structured(
     prompt: str,
     schema: Type[T],
     system: str = "",
     call: Optional[Callable] = None,
-    model: Optional[str] = None
+    model: Optional[str] = None,
 ) -> T:
 
     call = call or _call_gemini
@@ -52,16 +66,27 @@ def generate_structured(
     last_error = ""
 
     for attempt in range(2):
+
         p = prompt if attempt == 0 else (
-            f"{prompt}\n\nYour previous output was invalid: "
-            f"{last_error}\nReturn valid JSON only."
+            f"{prompt}\n\n"
+            f"Your previous output was invalid: {last_error}\n"
+            "Return valid JSON only."
         )
 
-        text = call(p, system, schema, model)
+        try:
+            text = call(p, system, schema, model)
+
+        except Exception as e:
+            raise LLMError(
+                f"LLM request failed: {type(e).__name__}: {e}"
+            ) from e
 
         try:
             return schema.model_validate_json(text)
+
         except ValidationError as e:
             last_error = str(e)[:500]
 
-    raise LLMError(f"invalid output after retry: {last_error}")
+    raise LLMError(
+        f"Invalid output after retry: {last_error}"
+    )
