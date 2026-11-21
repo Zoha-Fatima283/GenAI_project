@@ -1,0 +1,61 @@
+{
+ "dev-01": [
+  "object_access_by_id",
+  "role_permission_checks"
+ ],
+ "dev-02": [
+  "role_permission_checks"
+ ],
+ "dev-03": [
+  "api_exposure_mass_assignment",
+  "role_permission_checks"
+ ],
+ "dev-04": [
+  "role_permission_checks"
+ ],
+ "dev-05": [
+  "role_permission_checks"
+ ],
+ "dev-06": [
+  "authentication"
+ ],
+ "dev-08": [
+  "authentication",
+  "session_token_handling"
+ ],
+ "dev-10": [
+  "database_query_construction",
+  "input_validation"
+ ],
+ "dev-11": [
+  "file_upload",
+  "rate_limiting_abuse"
+ ],
+ "dev-12": [
+  "file_upload",
+  "input_validation"
+ ],
+ "dev-13": [
+  "file_upload"
+ ],
+ "dev-14": [
+  "file_download_paths",
+  "input_validation"
+ ],
+ "dev-16": [
+  "outbound_http_requests"
+ ],
+ "dev-17": [
+  "secrets_configuration"
+ ],
+ "dev-18": [
+  "secrets_configuration",
+  "role_permission_checks"
+ ],
+ "dev-19": [
+  "secrets_configuration"
+ ],
+ "dev-20": [
+  "state_transitions_payments"
+ ]
+}
