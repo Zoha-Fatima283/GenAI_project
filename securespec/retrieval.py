@@ -109,10 +109,11 @@ class HybridRetriever:
         return allowed, True, True      # too few matches: skip the filter, and say so
 
     def search(self, query: str, tags: Optional[Sequence[str]] = None, max_level: int = 3,
-               top_k: int = 20, mode: str = "hybrid") -> SearchResult:
+           top_k: int = 20, mode: str = "hybrid",
+           min_pool: Optional[int] = None) -> SearchResult:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
-        pool, applied, fallback = self._pool(tags, max_level, top_k)
+        pool, applied, fallback = self._pool(tags, max_level, min_pool if min_pool is not None else top_k)
         if not pool:
             return SearchResult([], applied, fallback, 0)
 
