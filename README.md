@@ -37,7 +37,8 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | Retrieval evaluation on the dev set (Recall@k) | ✅ | `scripts/eval_retrieval.py`, `docs/results_retrieval.md` |
 | Applicability judge |✅| |
 | Mandatory/Recommended classifier (F3) |✅| |
-| End-to-end derivation pipeline and developer review (F3) |✅| securespec/pipeline.py, review.py
+| End-to-end derivation pipeline and developer review (F3) |✅| 'securespec/pipeline.py', 'review.py'
+|Derivation evaluation: metrics, gold-set runner, labeller agreement | ✅ (gold set pending) | securespec/metrics.  py, scripts/eval_derivation.py
 | Repository context retriever (F2) | ⬜ | |
 | Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
 | Report with suggested fixes (F5) | ⬜ | |
@@ -60,6 +61,8 @@ securespec/                Python package
   classify.py
   pipeline.py
   review.py
+  metrics.py
+
 scripts/
   import_asvs.py           Convert the official ASVS CSV/JSON to data/asvs_v5.jsonl
   tag_asvs.py              LLM-proposed capability tags for ASVS requirements
@@ -69,7 +72,9 @@ scripts/
   check_gemini.py          Preflight check for the API key and model
   smoke_llm.py             One live structured call
   smoke_judge.py
-  run_derivation
+  run_derivation.py
+  eval_derivation.py
+  label_agreement.py 
 
 tests/                     pytest suite, one module per component (offline, no API key)
   test_classify.py
