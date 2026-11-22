@@ -37,6 +37,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | Retrieval evaluation on the dev set (Recall@k) | ✅ | `scripts/eval_retrieval.py`, `docs/results_retrieval.md` |
 | Applicability judge |✅| |
 | Mandatory/Recommended classifier (F3) |✅| |
+| End-to-end derivation pipeline and developer review (F3) |✅| securespec/pipeline.py, review.py
 | Repository context retriever (F2) | ⬜ | |
 | Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
 | Report with suggested fixes (F5) | ⬜ | |
@@ -57,7 +58,8 @@ securespec/                Python package
   derive.py                derive_candidates(): description -> candidate ASVS requirements
   judge.py
   classify.py
-
+  pipeline.py
+  review.py
 scripts/
   import_asvs.py           Convert the official ASVS CSV/JSON to data/asvs_v5.jsonl
   tag_asvs.py              LLM-proposed capability tags for ASVS requirements
@@ -67,6 +69,7 @@ scripts/
   check_gemini.py          Preflight check for the API key and model
   smoke_llm.py             One live structured call
   smoke_judge.py
+  run_derivation
 
 tests/                     pytest suite, one module per component (offline, no API key)
   test_classify.py
@@ -133,7 +136,7 @@ python -m scripts.search_asvs upload         # find ASVS requirements by keyword
 python -m scripts.show_asvs <asvs-id>        # show one requirement in full
 python -m scripts.eval_retrieval --write docs/results_retrieval.md
 ```
-
+python -m scripts.run_derivation "<description>" --level 1
 From Python:
 
 ```python
