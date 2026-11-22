@@ -7,6 +7,7 @@ from securespec.capabilities import extract_capabilities
 from securespec.retrieval import HybridRetriever
 from securespec.schemas import AsvsRequirement
 from securespec.rerank import RERANK_POOL, get_reranker, rerank_hits
+from securespec.taxonomy import validate_tags
 
 TAGGED_PATH = Path("data/asvs_tagged.jsonl")
 BASE_PATH = Path("data/asvs_v5.jsonl")
@@ -42,8 +43,12 @@ def build_query(description: str, tags: List[str]) -> str:
 
 def derive_candidates(description: str, max_level: int = 3, top_k: int = 20,
                       retriever: Optional[HybridRetriever] = None, call=None,
-                      rerank: bool = False, reranker=None) -> CandidateSet:
-    tags, rejected = extract_capabilities(description, call=call)
+                      rerank: bool = False, reranker=None,
+                      capabilities: Optional[List[str]] = None) -> CandidateSet:
+    if capabilities is None:
+        tags, rejected = extract_capabilities(description, call=call)
+    else:
+        tags, rejected = validate_tags(capabilities)
     retriever = retriever or default_retriever()
     query = build_query(description, tags)
     if rerank:
