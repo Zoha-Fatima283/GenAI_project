@@ -1,0 +1,132 @@
+"""Evaluate requirement derivation on the gold set (Table 13, first row).
+
+    python -m scripts.eval_derivation                       # uses cached LLM output where possible
+    python -m scripts.eval_derivation --rerank --errors --write docs/results_derivation.md
+
+Gold file: benchmark/derivation/descriptions.json (see benchmark/derivation/README.md).
+LLM output (capabilities, judge results) is cached in benchmark/derivation/cache.json, keyed by
+a hash of the description and of the candidate IDs, so changing the classifier or the target
+level costs no API calls. Delete the cache to force fresh LLM calls.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+from securespec.capabilities import extract_capabilities
+from securespec.classify import classify_candidates
+from securespec.derive import default_retriever, derive_candidates
+from securespec.judge import JudgeResult, judge_candidates
+from securespec.metrics import (citation_correctness, class_accuracy, item_f1, prf,
+                                recall_at_k, set_counts, valid_id_rate)
+from securespec.schemas import ReqClass
+
+GOLD = Path("benchmark/derivation/descriptions.json")
+CACHE = Path("benchmark/derivation/cache.json")
+TOP_K = 20
+
+
+def h(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def load_cache() -> dict:
+    if CACHE.exists():
+        return json.loads(CACHE.read_text(encoding="utf-8"))
+    return {"caps": {}, "judge": {}}
+
+
+def save_cache(cache: dict) -> None:
+    CACHE.write_text(json.dumps(cache, indent=1), encoding="utf-8")
+
+
+def load_gold(known_ids: set) -> list:
+    items = json.loads(GOLD.read_text(encoding="utf-8"))
+    ids = [it["id"] for it in items]
+    if len(ids) != len(set(ids)):
+        raise SystemExit("duplicate item ids in the gold file")
+    for it in items:
+        m, r = set(it["gold_mandatory"]), set(it.get("gold_recommended", []))
+        if m & r:
+            raise SystemExit(f"{it['id']}: an ID is both mandatory and recommended: {sorted(m & r)}")
+        bad = sorted((m | r) - known_ids)
+        if bad:
+            raise SystemExit(f"{it['id']}: gold IDs not in the ASVS index: {bad}")
+        if not (m | r):
+            raise SystemExit(f"{it['id']}: no gold requirements")
+    return items
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rerank", action="store_true")
+    ap.add_argument("--level", type=int, default=1, help="target level when an item has none")
+    ap.add_argument("--errors", action="store_true", help="list missed and extra Mandatory items")
+    ap.add_argument("--write", help="write the markdown table to this file")
+    args = ap.parse_args()
+
+    retriever = default_retriever()
+    items = load_gold({r.asvs_id for r in retriever.reqs})
+    cache = load_cache()
+
+    tot = {"tp": 0, "fp": 0, "fn": 0, "ok": 0, "cls_total": 0}
+    r10, r20, f1s, judge_results = [], [], [], []
+    for it in items:
+        desc = it["description"]
+        gold_m, gold_r = set(it["gold_mandatory"]), set(it.get("gold_recommended", []))
+
+        ckey = f"{it['id']}|{h(desc)}"
+        if ckey not in cache["caps"]:
+            cache["caps"][ckey] = extract_capabilities(desc)[0]
+            save_cache(cache)
+        cs = derive_candidates(desc, top_k=TOP_K, retriever=retriever, rerank=args.rerank,
+                               capabilities=cache["caps"][ckey])
+        ranked = [c.requirement.asvs_id for c in cs.candidates]
+
+        jkey = f"{ckey}|{h(','.join(ranked))}"
+        if jkey not in cache["judge"]:
+            cache["judge"][jkey] = judge_candidates(desc, cs.capabilities, cs.candidates).model_dump()
+            save_cache(cache)
+        judged = JudgeResult.model_validate(cache["judge"][jkey])
+        judge_results.append(judged)
+
+        derived = classify_candidates(cs.candidates, judged, cs.capabilities,
+                                      it.get("target_level", args.level))
+        pred_m = {d.requirement.asvs_id for d in derived if d.cls == ReqClass.MANDATORY}
+        pred_r = {d.requirement.asvs_id for d in derived if d.cls == ReqClass.RECOMMENDED}
+
+        gold_all = gold_m | gold_r
+        r10.append(recall_at_k(gold_all, ranked, 10))
+        r20.append(recall_at_k(gold_all, ranked, 20))
+        tp, fp, fn = set_counts(pred_m, gold_m)
+        tot["tp"] += tp; tot["fp"] += fp; tot["fn"] += fn
+        f1s.append(item_f1(pred_m, gold_m))
+        ok, n = class_accuracy(pred_m, pred_r, gold_m, gold_r)
+        tot["ok"] += ok; tot["cls_total"] += n
+        if args.errors and (pred_m != gold_m):
+            print(f"{it['id']}: missed Mandatory {sorted(gold_m - pred_m)}  extra Mandatory {sorted(pred_m - gold_m)}")
+
+    n = len(items)
+    p, r, f = prf(tot["tp"], tot["fp"], tot["fn"])
+    rows = [
+        ("Recall@10 (all gold requirements)", sum(r10) / n, ">= 0.90"),
+        ("Recall@20 (all gold requirements)", sum(r20) / n, ""),
+        ("Mandatory precision (micro)", p, ""),
+        ("Mandatory recall (micro)", r, ""),
+        ("Mandatory F1 (micro)", f, ">= 0.80"),
+        ("Mandatory F1 (mean per description)", sum(f1s) / n, ""),
+        ("Mandatory vs Recommended accuracy", tot["ok"] / tot["cls_total"] if tot["cls_total"] else float("nan"), ""),
+        ("Valid-ID rate", valid_id_rate(judge_results), "100%"),
+        ("Citation correctness", citation_correctness(judge_results), ">= 0.90"),
+    ]
+    lines = ["| Metric | Value | Target |", "|---|---|---|"]
+    lines += [f"| {name} | {val:.3f} | {tgt} |" for name, val, tgt in rows]
+    table = "\n".join(lines) + f"\n\n{n} descriptions, rerank={args.rerank}, top-{TOP_K}."
+    print(table)
+    if args.write:
+        Path(args.write).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.write).write_text(table + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()
