@@ -35,10 +35,12 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | ASVS capability tagging script | ✅ | `scripts/tag_asvs.py` |
 | Hybrid retrieval: BM25 + dense + RRF + tag filter (F3, step 2) | ✅ | `securespec/retrieval.py`, `derive.py` |
 | Retrieval evaluation on the dev set (Recall@k) | ✅ | `scripts/eval_retrieval.py`, `docs/results_retrieval.md` |
-| Applicability judge |✅| |
-| Mandatory/Recommended classifier (F3) |✅| |
-| End-to-end derivation pipeline and developer review (F3) |✅| 'securespec/pipeline.py', 'review.py'
-|Derivation evaluation: metrics, gold-set runner, labeller agreement | ✅ (gold set pending) | securespec/metrics.  py, scripts/eval_derivation.py
+| Cross-encoder reranker (F3, step 2b) | ✅ | `securespec/rerank.py` |
+| Applicability judge with quoted-phrase validation (F3) | ✅ | `securespec/judge.py` |
+| Mandatory/Recommended/Not applicable classifier (F3) | ✅ | `securespec/classify.py` |
+| End-to-end derivation pipeline and developer review (F3) | ✅ | `securespec/pipeline.py`, `review.py` |
+| Derivation evaluation: metrics, gold-set runner, labeller agreement | 🚧 | `securespec/metrics.py`, `scripts/eval_derivation.py`, `scripts/label_agreement.py` |
+| Derivation alternatives comparison (Table 10) | 🚧 | `securespec/baseline.py`, `scripts/eval_ablation.py` |
 | Repository context retriever (F2) | ⬜ | |
 | Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
 | Report with suggested fixes (F5) | ⬜ | |
@@ -57,11 +59,13 @@ securespec/                Python package
   asvs_index.py            Load and filter the ASVS knowledge base
   retrieval.py             Hybrid retrieval (BM25 + dense embeddings + reciprocal rank fusion)
   derive.py                derive_candidates(): description -> candidate ASVS requirements
-  judge.py
-  classify.py
-  pipeline.py
-  review.py
-  metrics.py
+  rerank.py                Cross-encoder reranker over hybrid retrieval hits
+  judge.py                 Applicability judge (LLM proposes, code validates quoted phrase)
+  classify.py              Deterministic Mandatory/Recommended/Not applicable classifier
+  pipeline.py              derive_requirements(): description -> classified requirements
+  review.py                Developer promote/demote/remove/confirm with an edit log
+  metrics.py               Recall@k, precision/recall/F1, Cohen's kappa, citation correctness
+  baseline.py              LLM-only baseline (no retrieval) for the comparison
 
 scripts/
   import_asvs.py           Convert the official ASVS CSV/JSON to data/asvs_v5.jsonl
@@ -71,10 +75,11 @@ scripts/
   eval_retrieval.py        Recall@k for the retrieval variants
   check_gemini.py          Preflight check for the API key and model
   smoke_llm.py             One live structured call
-  smoke_judge.py
-  run_derivation.py
-  eval_derivation.py
-  label_agreement.py 
+  smoke_judge.py           Live check of the applicability judge
+  run_derivation.py        Live end-to-end derivation from a description
+  eval_derivation.py       Evaluate derivation on the gold set (Table 13)
+  eval_ablation.py         Compare derivation approaches (Table 10)
+  label_agreement.py       Cohen's kappa between two labellers, list of disagreements
 
 tests/                     pytest suite, one module per component (offline, no API key)
   test_classify.py
@@ -86,7 +91,9 @@ benchmark/
     descriptions.json      Development queries and gold ASVS labels (17 items)
     capability_cache.json  Cached capability extraction results
   test/                    Frozen test set (60 items, do not touch before evaluation)
-
+  derivation/
+    README.md              Gold set format and labelling procedure
+    descriptions.json      50-description gold set (to be added)
 docs/
   results_retrieval.md     Recall@10 and Recall@20 results on the dev set
 
@@ -139,9 +146,11 @@ python -m scripts.check_gemini               # verify key and model
 python -m scripts.smoke_llm                  # one live structured call
 python -m scripts.search_asvs upload         # find ASVS requirements by keyword
 python -m scripts.show_asvs <asvs-id>        # show one requirement in full
-python -m scripts.eval_retrieval --write docs/results_retrieval.md
-```
-python -m scripts.run_derivation "<description>" --level 1
+python -m scripts.smoke_judge                                  # live: judge one description
+python -m scripts.run_derivation "<description>" --level 1     # live: full derivation
+python -m scripts.eval_derivation --errors --write docs/results_derivation.md
+python -m scripts.eval_ablation --write docs/results_ablation.md
+python -m scripts.label_agreement benchmark/derivation/labels_a.json benchmark/derivation/labels_b.json
 From Python:
 
 ```python
@@ -200,6 +209,10 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 - Gold sets so far were labelled by one person. The proposal's procedure (two independent labellers, a third to resolve, Cohen's kappa reported) still has to be applied to the 50-description set.
 - The cross-encoder reranker from the proposal (Figure 3) is not implemented yet.
 - **Interface for the next component:** `derive_candidates(description)` returns a `CandidateSet` (capabilities, rejected tags, filter flags and the ranked candidates with scores). The applicability judge and the Mandatory/Recommended classifier take that as input.
+- **Interface for the next component:** `derive_requirements(description, target_level)` returns a
+  `DerivationRun` (classified requirements, capabilities, warnings, edit log). After developer review,
+  `review.confirmed_requirements(run)` gives the list the verification step should check.
+- The derivation gold set (50 descriptions) is not labelled yet, so derivation results are pending.
 
 ## Team workflow
 
