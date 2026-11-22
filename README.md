@@ -35,7 +35,8 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | ASVS capability tagging script | ✅ | `scripts/tag_asvs.py` |
 | Hybrid retrieval: BM25 + dense + RRF + tag filter (F3, step 2) | ✅ | `securespec/retrieval.py`, `derive.py` |
 | Retrieval evaluation on the dev set (Recall@k) | ✅ | `scripts/eval_retrieval.py`, `docs/results_retrieval.md` |
-| Applicability judge and Mandatory/Recommended classifier (F3) | ⬜ | |
+| Applicability judge |✅| |
+| Mandatory/Recommended classifier (F3) |✅| |
 | Repository context retriever (F2) | ⬜ | |
 | Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
 | Report with suggested fixes (F5) | ⬜ | |
@@ -54,6 +55,8 @@ securespec/                Python package
   asvs_index.py            Load and filter the ASVS knowledge base
   retrieval.py             Hybrid retrieval (BM25 + dense embeddings + reciprocal rank fusion)
   derive.py                derive_candidates(): description -> candidate ASVS requirements
+  judge.py
+  classify.py
 
 scripts/
   import_asvs.py           Convert the official ASVS CSV/JSON to data/asvs_v5.jsonl
@@ -63,9 +66,11 @@ scripts/
   eval_retrieval.py        Recall@k for the retrieval variants
   check_gemini.py          Preflight check for the API key and model
   smoke_llm.py             One live structured call
+  smoke_judge.py
 
 tests/                     pytest suite, one module per component (offline, no API key)
-
+  test_classify.py
+  test_judge.py
 data/                      Generated ASVS files and the embedding cache (see .gitignore)
 
 benchmark/
