@@ -41,7 +41,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | End-to-end derivation pipeline and developer review (F3) | ✅ | `securespec/pipeline.py`, `review.py` |
 | Derivation evaluation: metrics, gold-set runner, labeller agreement | 🚧 | `securespec/metrics.py`, `scripts/eval_derivation.py`, `scripts/label_agreement.py` |
 | Derivation alternatives comparison (Table 10) | 🚧 | `securespec/baseline.py`, `scripts/eval_ablation.py` |
-| Repository context retriever (F2) | ⬜ | |
+| Repository context retriever (F2) | 🚧 | `securespec/context/` |
 | Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
 | Report with suggested fixes (F5) | ⬜ | |
 | FastAPI service, GitHub App, Celery, Docker deployment (F1, F6) | ⬜ | |
