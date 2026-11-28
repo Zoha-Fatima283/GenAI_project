@@ -5,3 +5,11 @@ data/*.jsonl
 *.pyc
 !data/asvs_tagged.jsonl
 data/*.npz
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.DS_Store
+Thumbs.db

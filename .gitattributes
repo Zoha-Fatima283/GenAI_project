@@ -1,0 +1,8 @@
+# Keep LF in everything that runs in Linux containers or is compared byte-for-byte.
+# Without this, Git on Windows (core.autocrlf=true) rewrites Dockerfiles, shell
+# scripts and benchmark JSON to CRLF, which breaks the images and the frozen-split hash.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.zip binary
+*.npz binary
