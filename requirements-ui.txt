@@ -1,0 +1,3 @@
+# Streamlit interface. It talks to the API over HTTP only, so it needs none of the ML stack.
+streamlit==1.67.*
+httpx==0.29.*
