@@ -1,4 +1,4 @@
-# Laptop deployment: PostgreSQL + Redis + API + Celery worker.
+# Laptop deployment: PostgreSQL + Redis + API + Celery worker + Streamlit UI.
 #   cp .env.example .env   (set GEMINI_API_KEY, GITHUB_TOKEN, optionally SERVICE_API_KEY)
 #   docker compose up --build
 # Ports are bound to 127.0.0.1 only: Redis and PostgreSQL here have no strong authentication.
@@ -31,13 +31,14 @@ services:
     environment: &service-env
       DATABASE_URL: postgresql+psycopg://secure:secure@db:5432/securespec
       REDIS_URL: redis://redis:6379/0
+      SEMGREP_BIN: /opt/semgrep/bin/semgrep
     ports: ["127.0.0.1:8000:8000"]
     volumes: ["./data:/app/data"]
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -53,6 +54,15 @@ services:
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
+
+  ui:
+    build: { context: ., dockerfile: Dockerfile.ui }
+    environment:
+      SHIPIT_API_URL: http://api:8000
+      SERVICE_API_KEY: ${SERVICE_API_KEY:-}
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   pgdata:
