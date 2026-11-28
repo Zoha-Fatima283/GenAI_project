@@ -1,0 +1,14 @@
+# Mint dashboard theme. The rest of the look (rounded panel, pill navigation, pastel cards) is in securespec/ui/theme.py.
+[theme]
+base = "light"
+primaryColor = "#4FB985"
+backgroundColor = "#E9EEF5"
+secondaryBackgroundColor = "#DFE6EF"
+textColor = "#1B1F2A"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
