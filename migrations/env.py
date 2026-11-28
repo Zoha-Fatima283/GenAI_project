@@ -1,9 +1,14 @@
 import os
+import sys
+from pathlib import Path
 
 from alembic import context
 from sqlalchemy import create_engine
 
-from securespec.service import db
+# The `alembic` console script does not put the project folder on sys.path (CI and the Docker image use it), so add it here.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from securespec.service import db  # noqa: E402
 
 target_metadata = db.Base.metadata
 

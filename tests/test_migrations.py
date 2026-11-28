@@ -31,3 +31,14 @@ def test_no_pending_model_changes(tmp_path):
     assert alembic(url, "upgrade", "head").returncode == 0
     chk = alembic(url, "check")
     assert chk.returncode == 0, chk.stdout + chk.stderr
+
+
+def test_plain_alembic_command_finds_the_package(tmp_path):
+    """CI and the Docker image run the `alembic` console script, which (unlike `python -m alembic`) does not put the project folder on
+    sys.path. PYTHONSAFEPATH=1 reproduces that, so migrations/env.py must add the root itself."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    done = subprocess.run([sys.executable, "-c", "from alembic.config import main; main()", "upgrade", "head"], cwd=root,
+                          env={**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path}/m.db", "PYTHONSAFEPATH": "1", "PYTHONPATH": ""},
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr[-500:]
