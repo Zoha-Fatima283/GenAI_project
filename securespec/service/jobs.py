@@ -11,22 +11,27 @@ Safety rules enforced here (deterministic code, proposal section 4):
 """
 import importlib
 import logging
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Callable, List, Optional, Protocol, Tuple
+from typing import Protocol
 
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from securespec.context import ChangedFile, DictSource, build_context
 from securespec.context.tools import RepoContext, ToolError
-from securespec.github_client import GitHubClient, GitHubError, load_pr_task
+from securespec.github_client import GitHubClient, GitHubError, load_pr_task, parse_pr_url
 from securespec.pipeline import DerivationRun
+from securespec.report import build_report, render_review_body
 from securespec.review import confirmed_requirements
 from securespec.schemas import DerivedRequirement, Source, Verdict, VerificationResult
 from securespec.service import db
 from securespec.service.settings import ServiceSettings
+from securespec.verify.budget import RunBudget
+from securespec.verify.invariants import enforce
+from securespec.verify.semgrep_runner import analyse_context
 
 log = logging.getLogger("securespec.service")
 
@@ -41,7 +46,7 @@ class Deps:
     derive: Callable[[str, int], DerivationRun]
     verifier: Verifier
     github_client_factory: Callable[[], GitHubClient]
-    verifier_warning: Optional[str] = None
+    verifier_warning: str | None = None
 
 
 class Dispatcher(Protocol):
@@ -65,7 +70,7 @@ class InlineDispatcher:
 # ---------------------------------------------------------------- defaults
 @lru_cache(maxsize=1)
 def _retriever():
-    from securespec.derive import default_retriever          # loads the ASVS index and embeddings once per process
+    from securespec.derive import default_retriever  # loads the ASVS index and embeddings once per process
     return default_retriever()
 
 
@@ -83,7 +88,7 @@ def unavailable_verifier(req: DerivedRequirement, ctx: RepoContext) -> Verificat
         flags=["verifier_unavailable"])
 
 
-def load_verifier(path: str) -> Tuple[Verifier, Optional[str]]:
+def load_verifier(path: str) -> tuple[Verifier, str | None]:
     """'module:function' -> (callable, warning). A broken or missing engine degrades to unavailable_verifier, loudly."""
     try:
         module, _, attr = path.partition(":")
@@ -120,39 +125,43 @@ def _insufficient(req: DerivedRequirement, why: str, flag: str) -> VerificationR
                               explanation=why, missing_context=[why], flags=[flag])
 
 
-def check_result(req: DerivedRequirement, res: object) -> VerificationResult:
+def check_result(req: DerivedRequirement, res: object, ctx: RepoContext | None = None) -> VerificationResult:
     if not isinstance(res, VerificationResult):
         return _insufficient(req, "the verifier returned an invalid result; a human should check this requirement",
                              "verifier_invalid_result")
     if res.asvs_id != req.requirement.asvs_id:
         return _insufficient(req, "the verifier answered for a different requirement; a human should check this one",
                              "wrong_requirement_id")
-    return res.downgraded_if_unsupported()                    # never silently invent certainty
+    res = res.downgraded_if_unsupported()                     # never silently invent certainty
+    return enforce(res, ctx) if ctx is not None else res      # evidence must be real; never Satisfied over unread code
 
 
 def _verify_one(verifier: Verifier, req: DerivedRequirement, ctx: RepoContext) -> VerificationResult:
     try:
-        return check_result(req, verifier(req, ctx))
+        return check_result(req, verifier(req, ctx), ctx)
     except Exception as e:
         log.exception("verifier failed for %s", req.requirement.asvs_id)
         return _insufficient(req, f"verification failed ({type(e).__name__}); a human should check this requirement",
                              "verifier_error")
 
 
-def verify_all(deps: Deps, ctx: RepoContext, reqs: List[DerivedRequirement]) -> List[VerificationResult]:
+def verify_all(deps: Deps, ctx: RepoContext, reqs: list[DerivedRequirement]) -> list[VerificationResult]:
     """Verify requirements in parallel (at most settings.verify_workers at a time, Table 14), each with its own
     read budget. Results keep the order of `reqs`. Whatever has not finished at the deadline is Insufficient."""
     pool = ThreadPoolExecutor(max_workers=max(1, deps.settings.verify_workers))
     futures = [pool.submit(_verify_one, deps.verifier, r, ctx.fork()) for r in reqs]
     done, pending = wait(futures, timeout=deps.settings.run_timeout_s)
     pool.shutdown(wait=False, cancel_futures=True)           # running threads cannot be killed; they finish unseen
+    run = getattr(ctx, "run", None)
+    if run is not None and pending:
+        run.cancel_event.set()                               # abandoned threads stop spending at their next model call
     return [f.result() if f in done else
             _insufficient(r, "verification did not finish within the run time limit", "timeout")
             for r, f in zip(reqs, futures)]
 
 
-def make_context(deps: Deps, mode: str, code: Optional[str], pr_url: Optional[str],
-                 assumptions: List[str]) -> Tuple[RepoContext, Optional[GitHubClient], Optional[str]]:
+def make_context(deps: Deps, mode: str, code: str | None, pr_url: str | None,
+                 assumptions: list[str]) -> tuple[RepoContext, GitHubClient | None, str | None]:
     if mode == "snippet":
         if not code:
             raise ValueError("the pasted code is no longer available")
@@ -170,6 +179,42 @@ def make_context(deps: Deps, mode: str, code: Optional[str], pr_url: Optional[st
     if task.removed:
         ctx.bundle.notes.append(f"{len(task.removed)} file(s) deleted by the pull request were not analysed")
     return ctx, client, task.pr.head_sha
+
+
+def post_review_for(deps: Deps, run_id: str) -> None:
+    """Post the finished run as ONE comment-only review on the pull request. Never raises, never fails the run: a problem
+    is recorded as a warning and an event. Posted at most once (review_url is the marker)."""
+    with deps.session_factory() as s:
+        run = s.get(db.Run, run_id)
+        if run is None or not run.post_review or run.mode != "pull_request" or run.review_url or run.status != db.DONE:
+            return
+        data = {"id": run.id, "status": run.status, "mode": run.mode, "description": run.description,
+                "target_level": run.target_level, "pr_url": run.pr_url, "head_sha": run.head_sha,
+                "assumptions": list(run.assumptions or []), "derivation": run.derivation, "results": run.results,
+                "context": run.context, "warnings": list(run.warnings or []), "error": run.error}
+        pr_url, head_sha = run.pr_url or "", run.head_sha or ""
+    client = None
+    try:
+        owner, repo, number = parse_pr_url(pr_url)
+        link = f"{deps.settings.public_url.rstrip('/')}/?run={run_id}" if deps.settings.public_url else None
+        body = render_review_body(build_report(data), link)
+        client = deps.github_client_factory()
+        posted = client.post_review(owner, repo, number, commit_id=head_sha, body=body)
+        outcome, detail = "review_posted", posted.url or ""
+    except Exception as e:
+        log.warning("posting the review for run %s failed: %s", run_id, type(e).__name__)
+        outcome, detail, posted = "review_failed", safe_error(e), None
+    finally:
+        if client is not None:
+            client.close()
+    with deps.session_factory() as s:
+        run = s.get(db.Run, run_id)
+        if posted is not None:
+            run.review_url = (posted.url or "posted")[:300]
+        else:
+            run.warnings = list(run.warnings or []) + [f"the review could not be posted to GitHub ({detail})"]
+        db.add_event(s, run_id, outcome, detail)
+        s.commit()
 
 
 # ---------------------------------------------------------------- jobs
@@ -190,7 +235,8 @@ def run_derivation(deps: Deps, run_id: str) -> str:
         fail_run(deps, run_id, safe_error(e))
         return "failed"
     with deps.session_factory() as s:
-        if db.cas_status(s, run_id, [db.DERIVING], db.AWAITING, derivation=payload, warnings=list(result.warnings)):
+        earlier = list(s.get(db.Run, run_id).warnings or [])                  # e.g. 'created by a webhook'
+        if db.cas_status(s, run_id, [db.DERIVING], db.AWAITING, derivation=payload, warnings=earlier + list(result.warnings)):
             db.add_event(s, run_id, "derive_finished", f"{len(result.requirements)} requirements listed")
         s.commit()
     return "done"
@@ -213,6 +259,12 @@ def run_verification(deps: Deps, run_id: str) -> str:
     try:
         reqs = confirmed_requirements(DerivationRun.model_validate(derivation))
         ctx, client, head_sha = make_context(deps, mode, code, pr_url, assumptions)
+        ctx.run = RunBudget(deadline_s=deps.settings.run_timeout_s, max_cost_usd=deps.settings.run_cost_cap_usd,
+                            price_in_per_m=deps.settings.price_in_per_m, price_out_per_m=deps.settings.price_out_per_m)
+        if deps.settings.semgrep_enabled:
+            ctx.static = analyse_context(ctx, timeout_s=deps.settings.semgrep_timeout_s)      # once per run, shared by all forks
+            if not ctx.static.ran:
+                ctx.bundle.notes.append(f"static analysis did not run ({ctx.static.error}); no requirement can be Satisfied")
         results = verify_all(deps, ctx, reqs)
     except Exception as e:
         log.exception("verification failed for run %s", run_id)
@@ -225,7 +277,9 @@ def run_verification(deps: Deps, run_id: str) -> str:
         run = s.get(db.Run, run_id)
         warnings = list(run.warnings or []) + ([deps.verifier_warning] if deps.verifier_warning else [])
         if db.cas_status(s, run_id, [db.VERIFYING], db.DONE, results=[r.model_dump(mode="json") for r in results],
-                         context=ctx.bundle.model_dump(mode="json"), head_sha=head_sha, warnings=warnings, code=None):
+                         context=ctx.bundle.model_dump(mode="json"), head_sha=head_sha, warnings=warnings, code=None,
+                         cost_usd=round(ctx.run.spent_usd, 6), llm_calls=ctx.run.calls):
             db.add_event(s, run_id, "verify_finished", ", ".join(f"{r.asvs_id}={r.verdict.value}" for r in results))
         s.commit()
+    post_review_for(deps, run_id)
     return "done"
