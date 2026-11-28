@@ -16,16 +16,18 @@ from securespec.context.models import (ChangedFile, ContextBundle, ContextItem, 
 from securespec.context.repo_index import RepoIndex
 from securespec.context.sources import FileSource, PathError, norm_path
 from securespec.context.tools import RepoContext
-from securespec.limits import select_files
+from securespec.limits import MAX_BYTES, select_files
 
 
 @dataclass(frozen=True)
 class ContextBudget:
-    """Budget for code ADDED to the changed files. limits.py caps only the changed files (80 KB),
-    so the total sent per run can reach changed + context. Team decision pending."""
+    """Table 14: at most 80 KB of code is sent per run, shared by the changed files and the retrieved
+    context. Changed files come first; context fills what is left. Every call to the model carries
+    this context, so the limit also bounds cost."""
     max_depth: int = 2
+    max_total_bytes: int = MAX_BYTES                 # changed files + context
+    max_context_bytes: Optional[int] = None          # optional extra cap on context alone (tuning, tests)
     max_context_files: int = 15
-    max_context_bytes: int = 48 * 1024
     max_item_bytes: int = 12 * 1024
 
 
@@ -37,14 +39,15 @@ class _Ref:
     kind: str            # dependency | middleware | helper | model
     origin: str
     depth: int
+    by: str = ""        # route or function that led here
 
 
 _RANK = {"dependency": 0, "middleware": 1, "helper": 2, "model": 3}
 
 
 class _Expander:
-    def __init__(self, index: RepoIndex, analysed: Sequence[str], budget: ContextBudget):
-        self.index, self.analysed, self.budget = index, set(analysed), budget
+    def __init__(self, index: RepoIndex, analysed: Sequence[str], budget: ContextBudget, cap: int):
+        self.index, self.analysed, self.budget, self.cap = index, set(analysed), budget, cap
         self.items: Dict[Tuple[str, str], ContextItem] = {}
         self.visited: Set[Tuple[str, str]] = set()
         self.unresolved: List[Unresolved] = []
@@ -56,11 +59,12 @@ class _Expander:
         self._seen_log: Set[tuple] = set()
 
     # -------------------------------------------------- bookkeeping
-    def unres(self, name: str, file: str, line: int, reason: str) -> None:
+    def unres(self, name: str, file: str, line: int, reason: str, kind: str, by: str = "") -> None:
         key = (name, file, reason)
         if key not in self._seen_unres:
             self._seen_unres.add(key)
-            self.unresolved.append(Unresolved(name=name, file=file, line=line, reason=reason))
+            self.unresolved.append(Unresolved(name=name, file=file, line=line, reason=reason, kind=kind,
+                                              referenced_by=by or None))
 
     def note(self, ref: _Ref, outcome: str) -> None:
         key = (ref.name, ref.file, outcome)
@@ -80,17 +84,19 @@ class _Expander:
             return True
         size = self._size(file, start, end)
         if size > self.budget.max_item_bytes:
-            self.unres(qual, ref.file, ref.line, f"{qual} in {file} is too large to include ({size} bytes); use get_slice")
+            self.unres(qual, ref.file, ref.line, f"{qual} in {file} is too large to include ({size} bytes); use get_slice",
+                       "symbol_too_large", ref.by)
             self.note(ref, f"found {file}:{start}-{end} but too large to include")
             return False
         if file not in self._ctx_files and len(self._ctx_files) >= self.budget.max_context_files:
             self.truncated = True
-            self.unres(qual, ref.file, ref.line, f"context file limit reached; {file} was not included")
+            self.unres(qual, ref.file, ref.line, f"context file limit reached; {file} was not included", "budget_limit", ref.by)
             self.note(ref, "skipped: context file limit reached")
             return False
-        if self.bytes + size > self.budget.max_context_bytes:
+        if self.bytes + size > self.cap:
             self.truncated = True
-            self.unres(qual, ref.file, ref.line, f"context size limit reached; {file} was not included")
+            self.unres(qual, ref.file, ref.line, f"context size limit reached ({self.budget.max_total_bytes} bytes shared "
+                       f"with the changed files); {file} was not included", "budget_limit", ref.by)
             self.note(ref, "skipped: context size limit reached")
             return False
         self.items[key] = ContextItem(file=file, symbol=qual, kind=kind, start_line=start, end_line=end,
@@ -100,13 +106,14 @@ class _Expander:
         return True
 
     # -------------------------------------------------- reference collection
-    def dep_ref(self, dep: DependencyRef, origin: str, depth: int) -> Optional[_Ref]:
+    def dep_ref(self, dep: DependencyRef, origin: str, depth: int, by: str = "") -> Optional[_Ref]:
         if dep.form == "inline":                      # lambda: the code is visible where it is written
             return None
         if dep.symbol is None:
-            self.unres(dep.expr, dep.file, dep.line, "dependency expression is dynamic and cannot be resolved statically")
+            self.unres(dep.expr, dep.file, dep.line, "dependency expression is dynamic and cannot be resolved statically",
+                       "dynamic_expression", by)
             return None
-        return _Ref(dep.symbol, dep.file, dep.line, "dependency", origin, depth)
+        return _Ref(dep.symbol, dep.file, dep.line, "dependency", origin, depth, by)
 
     def check_aliases(self, file: str, qual: str) -> None:
         """A parameter type we cannot resolve might be an Annotated[..., Depends()] alias that is
@@ -115,7 +122,7 @@ class _Expander:
         for _, name in (facts.alias_params if facts else []):
             res = self.index.resolve_name(file, name)
             if res.status in ("missing", "unparsed"):
-                self.unres(name, file, facts.start, f"parameter type could hide a Depends() alias: {res.note}")
+                self.unres(name, file, facts.start, f"parameter type could hide a Depends() alias: {res.note}", "alias_hidden", qual)
 
     def refs_from_symbol(self, file: str, qual: str, depth: int) -> List[_Ref]:
         mod = self.index.modules[file]
@@ -128,11 +135,11 @@ class _Expander:
                 continue
             self.check_aliases(file, q)
             for dep in self.index.function_dependencies(file, q):
-                r = self.dep_ref(dep, f"{qual} {dep.where}", depth)
+                r = self.dep_ref(dep, f"{qual} {dep.where}", depth, qual)
                 if r:
                     out.append(r)
-            out += [_Ref(c, file, facts.start, "helper", f"called by {qual}", depth) for c in facts.calls]
-            out += [_Ref(n, file, facts.start, "model", f"used by {qual}", depth) for n in sorted(facts.names_used)]
+            out += [_Ref(c, file, facts.start, "helper", f"called by {qual}", depth, qual) for c in facts.calls]
+            out += [_Ref(n, file, facts.start, "model", f"used by {qual}", depth, qual) for n in sorted(facts.names_used)]
         return out
 
     # -------------------------------------------------- resolution
@@ -154,11 +161,13 @@ class _Expander:
             return []
         if res.status == "repo":                       # a module object, not a symbol
             return []
+        kind = {"external": "external_package", "stdlib": "external_package", "missing": "missing_module",
+                "unparsed": "unparsed_file"}.get(res.status, "unknown_name")
         if ref.kind in ("dependency", "middleware"):
-            self.unres(ref.name, ref.file, ref.line, res.note or res.status)
+            self.unres(ref.name, ref.file, ref.line, res.note or res.status, kind, ref.by)
             self.note(ref, f"not read: {res.note or res.status}")
         elif ref.kind == "helper" and res.status in ("missing", "unparsed"):
-            self.unres(ref.name, ref.file, ref.line, res.note)
+            self.unres(ref.name, ref.file, ref.line, res.note, kind, ref.by)
             self.note(ref, f"not read: {res.note}")
         return []                                      # calls into third-party / stdlib code are not followed
 
@@ -186,6 +195,9 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
         except PathError as e:
             not_analysed.append(NotAnalysed(path=cf.path, reason=str(e)))
             continue
+        if not path.endswith(".py"):          # decided before any read: no API call, and a changed .env is never fetched
+            not_analysed.append(NotAnalysed(path=path, reason="not a Python file"))
+            continue
         text = source.read(path)
         if text is None:
             not_analysed.append(NotAnalysed(path=path, reason="file not found at this commit"))
@@ -207,19 +219,22 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
             analysed.append(p)
 
     routes = [r for p in analysed for r in index.routes_in(p)]
-    ex = _Expander(index, analysed, budget)
+    changed_bytes = sum(len(index.texts[p].encode("utf-8")) for p in analysed)
+    remaining = max(0, budget.max_total_bytes - changed_bytes)          # changed files first, context fills the rest
+    cap = remaining if budget.max_context_bytes is None else min(remaining, budget.max_context_bytes)
+    ex = _Expander(index, analysed, budget, cap)
     seeds: List[_Ref] = []
     seen_routers: Set[Tuple[str, str]] = set()
     for r in routes:
         for dep in r.dependencies + r.inherited_dependencies:
-            ref = ex.dep_ref(dep, f"{r.function} {dep.where}", 1)
+            ref = ex.dep_ref(dep, f"{r.function} {dep.where}", 1, r.function)
             if ref:
                 seeds.append(ref)
-        seeds += [_Ref(c, r.file, r.start_line, "helper", f"called by {r.function}", 1) for c in r.calls]
+        seeds += [_Ref(c, r.file, r.start_line, "helper", f"called by {r.function}", 1, r.function) for c in r.calls]
         facts = index.facts(r.file, r.function)
         ex.check_aliases(r.file, r.function)
         if facts:
-            seeds += [_Ref(n, r.file, r.start_line, "model", f"used by {r.function}", 1) for n in sorted(facts.names_used)]
+            seeds += [_Ref(n, r.file, r.start_line, "model", f"used by {r.function}", 1, r.function) for n in sorted(facts.names_used)]
 
         key = (r.file, r.router or "")
         if r.router and key not in seen_routers and r.router in index.modules[r.file].routers:
@@ -229,19 +244,19 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
             if decl.kind == "APIRouter" and len(nodes) == 1:
                 ex.unres(r.router, r.file, decl.line,
                          "router is not included in any app in the indexed code; router-level dependencies "
-                         "and middleware cannot be known")
+                         "and middleware cannot be known", "router_not_included", r.function)
             for inc in incs:
-                ref = _Ref(f"{inc.parent[1]}.include_router", inc.file, inc.line, "helper", f"includes router '{r.router}' of {r.file}", 1)
+                ref = _Ref(f"{inc.parent[1]}.include_router", inc.file, inc.line, "helper", f"includes router '{r.router}' of {r.file}", 1, r.function)
                 ex.add(inc.file, f"include_router@{inc.line}", "entrypoint", inc.line, inc.end_line,
                        f"includes router '{r.router}' of {r.file} into '{inc.parent[1]}'", 1, ref)
             for nfile, nvar in nodes:
                 ndecl = index.modules[nfile].routers.get(nvar)
                 if ndecl and ndecl.kind == "FastAPI":
-                    ref = _Ref(nvar, nfile, ndecl.line, "helper", "application object", 1)
+                    ref = _Ref(nvar, nfile, ndecl.line, "helper", "application object", 1, r.function)
                     ex.add(nfile, f"{nvar}@{ndecl.line}", "entrypoint", ndecl.line, ndecl.end_line, "application object", 1, ref)
                     for mw in index.modules[nfile].middleware:
                         if mw.target == nvar:
-                            mref = _Ref(mw.expr, nfile, mw.line, "middleware", f"{mw.how} on {nvar}", 1)
+                            mref = _Ref(mw.expr, nfile, mw.line, "middleware", f"{mw.how} on {nvar}", 1, r.function)
                             ex.add(nfile, f"middleware@{mw.line}", "entrypoint", mw.line, mw.end_line,
                                    "application middleware registration", 1, mref)
                             seeds.append(mref)
@@ -269,6 +284,7 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
         notes.append(f"include_router({expr}) at {path}:{line} could not be matched to a router in the repository")
     bundle = ContextBundle(commit=commit, analysed=analysed, not_analysed=not_analysed, routes=routes, items=items,
                            files_read=files_read, unresolved=ex.unresolved, searched=ex.log,
-                           assumptions=list(assumptions), notes=notes, context_bytes=ex.bytes,
+                           assumptions=list(assumptions), notes=notes, changed_bytes=changed_bytes,
+                           context_bytes=ex.bytes, byte_limit=budget.max_total_bytes,
                            context_truncated=ex.truncated)
     return RepoContext(bundle, index, source, embedder=embedder, cache_dir=cache_dir, semgrep_hook=semgrep_hook)

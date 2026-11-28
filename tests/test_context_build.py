@@ -163,3 +163,96 @@ def test_unparseable_depends_target_is_unresolved():
                              "@app.get('/')\ndef f(u=Depends(user)): ...\n")}
     ctx = build_context(DictSource(files), [ChangedFile(path="app/main.py")])
     assert [u.name for u in ctx.bundle.unresolved] == ["user"] and "could not be parsed" in ctx.bundle.unresolved[0].reason
+
+
+def test_non_python_changed_files_are_never_read():
+    class Spy(DictSource):
+        reads = []
+
+        def read(self, path):
+            Spy.reads.append(path)
+            return super().read(path)
+
+    ctx = build_context(Spy({"a.py": "x = 1\n", ".env": "SECRET=1", "README.md": "hi"}),
+                        [ChangedFile(path=p) for p in ("a.py", ".env", "README.md")])
+    assert Spy.reads.count(".env") == 0 and Spy.reads.count("README.md") == 0
+    assert {n.path: n.reason for n in ctx.bundle.not_analysed} == {".env": "not a Python file", "README.md": "not a Python file"}
+
+
+# ---------------------------------------------------------------- shared 80 KB budget (Table 14)
+from securespec.limits import MAX_BYTES  # noqa: E402
+
+
+def test_changed_files_and_context_share_one_80kb_total():
+    b = build_context(LocalDirSource(FIXTURE), [ChangedFile(path="app/routers/invoices.py")]).bundle
+    assert b.byte_limit == MAX_BYTES == 80 * 1024
+    assert b.changed_bytes == len((FIXTURE / "app/routers/invoices.py").read_bytes())
+    assert b.context_bytes > 0 and b.changed_bytes + b.context_bytes <= MAX_BYTES
+
+
+def test_context_gets_only_what_the_changed_files_leave():
+    base = ("from fastapi import FastAPI, Depends\nfrom deps import get_user\napp = FastAPI()\n\n"
+            "@app.get('/x')\ndef x(u=Depends(get_user)): ...\n")
+    pad = "# " + "p" * 118 + "\n"
+    n = (MAX_BYTES - 5 - len(base)) // len(pad)
+    last = MAX_BYTES - 5 - len(base) - n * len(pad)
+    code = base + pad * n + "#" + "p" * (last - 2) + "\n"
+    assert len(code.encode()) == MAX_BYTES - 5
+    ctx = build_context(DictSource({"main.py": code, "deps.py": "def get_user():\n    return 1\n"}),
+                        [ChangedFile(path="main.py", changed_lines=10)])
+    b = ctx.bundle
+    assert b.analysed == ["main.py"] and b.context_truncated and b.items == []
+    assert b.changed_bytes + b.context_bytes <= MAX_BYTES
+    assert [(u.name, u.kind, u.referenced_by) for u in b.unresolved] == [("get_user", "budget_limit", "x")]
+
+
+def test_a_changed_file_that_alone_exceeds_the_limit_is_not_analysed():
+    ctx = build_context(DictSource({"big.py": "x = 1\n" + "# " + "p" * 100 + "\n" * 1 + ("#" + "p" * 200 + "\n") * 420}),
+                        [ChangedFile(path="big.py", changed_lines=10)])
+    assert ctx.bundle.analysed == [] and ctx.bundle.not_analysed[0].reason == "size limit reached"
+
+
+# ---------------------------------------------------------------- Unresolved contract for the verification agent
+def test_unresolved_has_kind_referenced_by_and_a_missing_context_line():
+    code = ("from fastapi import FastAPI, Depends\nfrom fastapi_users import current_user\napp = FastAPI()\nTABLE = {}\n\n"
+            "@app.get('/me')\ndef me(u=Depends(current_user), v=Depends(TABLE['x'])): ...\n")
+    ctx = build_context(DictSource({"main.py": code}), [ChangedFile(path="main.py")])
+    by_kind = {u.kind: u for u in ctx.bundle.unresolved}
+    assert set(by_kind) == {"external_package", "dynamic_expression"}
+    u = by_kind["external_package"]
+    assert (u.name, u.file, u.line, u.referenced_by) == ("current_user", "main.py", 7, "me")
+    assert u.describe() == ("current_user (written in main.py:7, used by me): "
+                            "third-party package 'fastapi_users' (not in the repository)")
+    assert ctx.missing_context() == [x.describe() for x in ctx.bundle.unresolved]
+
+
+def test_depth_two_unresolved_names_the_function_that_references_it():
+    files = {"auth.py": ("from fastapi import Depends\nfrom vendor_sso import check\n\n"
+                         "def get_user(token=Depends(check)):\n    return token\n"),
+             "main.py": ("from fastapi import FastAPI, Depends\nfrom auth import get_user\napp = FastAPI()\n\n"
+                         "@app.get('/x')\ndef x(u=Depends(get_user)): ...\n")}
+    ctx = build_context(DictSource(files), [ChangedFile(path="main.py")])
+    (u,) = ctx.bundle.unresolved
+    assert (u.name, u.file, u.kind, u.referenced_by) == ("check", "auth.py", "external_package", "get_user")
+
+
+def test_every_unresolved_scenario_has_a_specific_kind():
+    scenarios = {
+        "router_not_included": ({"s.py": "from fastapi import APIRouter\nrouter = APIRouter()\n@router.get('/x')\ndef x(): ...\n"}, "s.py"),
+        "unparsed_file": ({"app/__init__.py": "", "app/auth.py": "def b(:\n",
+                           "app/m.py": "from fastapi import FastAPI, Depends\nfrom app.auth import u\napp = FastAPI()\n@app.get('/')\ndef f(a=Depends(u)): ...\n"}, "app/m.py"),
+        "missing_module": ({"app/__init__.py": "",
+                            "app/m.py": "from fastapi import FastAPI, Depends\nfrom app.auth import u\napp = FastAPI()\n@app.get('/')\ndef f(a=Depends(u)): ...\n"}, "app/m.py"),
+        "alias_hidden": ({"app/__init__.py": "", "app/deps.py": "def b(:\n",
+                          "app/m.py": "from fastapi import FastAPI\nfrom app.deps import CurrentUser\napp = FastAPI()\n@app.get('/')\ndef f(a: CurrentUser): ...\n"}, "app/m.py"),
+        "unknown_name": ({"m.py": "from fastapi import FastAPI, Depends\napp = FastAPI()\n@app.get('/')\ndef f(a=Depends(never_defined)): ...\n"}, "m.py"),
+    }
+    for expected, (files, changed) in scenarios.items():
+        kinds = {u.kind for u in build_context(DictSource(files), [ChangedFile(path=changed)]).bundle.unresolved}
+        assert expected in kinds and "other" not in kinds, (expected, kinds)
+
+
+def test_symbol_too_large_has_its_own_kind():
+    ctx = build_context(LocalDirSource(FIXTURE), [ChangedFile(path="app/routers/invoices.py")],
+                        budget=ContextBudget(max_item_bytes=30))
+    assert {u.kind for u in ctx.bundle.unresolved} == {"symbol_too_large"}

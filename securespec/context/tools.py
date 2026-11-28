@@ -84,6 +84,11 @@ class RepoContext:
         lines = (self._text(file) or "").splitlines()[start - 1:end]
         return number_lines(lines[:cap], start)
 
+    def missing_context(self) -> List[str]:
+        """One line per place the retriever could not read, ready for VerificationResult.missing_context.
+        Files skipped by the Table 14 limits (bundle.not_analysed) can also hold the deciding control."""
+        return [u.describe() for u in self.bundle.unresolved]
+
     # ------------------------------------------------------------ for the evidence validator (not budgeted, not logged)
     def read_lines(self, path: str, start: int, end: int) -> Optional[str]:
         """Raw text of lines start..end (1-based, inclusive), or None if the file or range is not there."""

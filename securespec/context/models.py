@@ -5,7 +5,7 @@ Everything here is JSON-serialisable so a run can be stored in PostgreSQL.
 Source code is NOT stored in these records, only locations and reasons
 (privacy rule: no full source code is kept after a run).
 """
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel
 
@@ -72,16 +72,38 @@ class NotAnalysed(BaseModel):
     reason: str
 
 
+UnresolvedKind = Literal[
+    "external_package",      # logic lives in a third-party or standard-library package, not in the repository
+    "dynamic_expression",    # a Depends() argument that cannot be resolved statically
+    "unparsed_file",         # a repository file exists but could not be parsed
+    "missing_module",        # looks like repository code, but the module or symbol was not found
+    "unknown_name",          # the name is not defined or imported where it is written
+    "alias_hidden",          # a parameter type that may hide an Annotated[..., Depends()] alias
+    "router_not_included",   # router never included in an app in the indexed code: router-level deps unknown
+    "budget_limit",          # context file / byte limit reached before this was read
+    "symbol_too_large",      # found, but too large for the context; readable with get_slice
+    "other",
+]
+
+
 class Unresolved(BaseModel):
     """Something the code relies on that the retriever could not read.
 
-    The verification agent should turn these into Insufficient Evidence
-    with a missing-context entry, never into Satisfied.
+    Every entry is a place where a deciding control (authentication, ownership check, validation)
+    could live. The verification agent must put it in missing_context and must not return
+    Satisfied when the deciding control could be inside it.
     """
-    name: str
-    file: str
+    name: str                       # the symbol or expression as written, e.g. "get_current_user"
+    file: str                       # file in which it is WRITTEN (where it is defined is, by definition, unknown)
     line: int
-    reason: str
+    reason: str                     # human-readable cause
+    kind: UnresolvedKind = "other"  # machine-readable cause
+    referenced_by: Optional[str] = None   # route or function that depends on it, e.g. "read_invoice"
+
+    def describe(self) -> str:
+        """One line for VerificationResult.missing_context."""
+        by = f", used by {self.referenced_by}" if self.referenced_by else ""
+        return f"{self.name} (written in {self.file}:{self.line}{by}): {self.reason}"
 
 
 class SearchRecord(BaseModel):
@@ -101,5 +123,7 @@ class ContextBundle(BaseModel):
     searched: List[SearchRecord] = []
     assumptions: List[str] = []
     notes: List[str] = []
-    context_bytes: int = 0
+    changed_bytes: int = 0          # bytes of changed code sent
+    context_bytes: int = 0          # bytes of retrieved context; changed + context <= byte_limit
+    byte_limit: int = 0             # shared Table 14 limit (80 KB)
     context_truncated: bool = False
