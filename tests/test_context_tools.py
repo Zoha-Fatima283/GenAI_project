@@ -179,3 +179,25 @@ def test_agent_read_budget_is_20k_and_per_context(tmp_path):
         c.get_file("f2.py")                                  # 12,000 + 12,000 > 20,000
     c2 = build_context(LocalDirSource(tmp_path), [ChangedFile(path="a.py")])
     assert c2.get_file("f2.py")                              # a fresh context has a fresh budget
+
+
+def test_fork_has_its_own_read_budget_but_shares_the_record(tmp_path):
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "f1.py").write_text("y = 1\n" * 2000)       # 12,000 characters
+    c = build_context(LocalDirSource(tmp_path), [ChangedFile(path="a.py")])
+    f1, f2 = c.fork(), c.fork()
+    f1.get_file("f1.py")
+    with pytest.raises(ToolError, match="budget"):
+        f1.get_file("f1.py")                                 # f1's budget is spent
+    assert f2.get_file("f1.py")                              # f2 is unaffected
+    assert c.get_file("f1.py")                               # and so is the parent
+    assert [r.action for r in c.bundle.searched].count("get_file") == 3     # one shared record
+    assert f1.bundle is c.bundle and f1.index is c.index
+
+
+def test_forks_share_one_search_index():
+    c = build_context(LocalDirSource(FIXTURE), [ChangedFile(path="app/routers/invoices.py")])
+    f1, f2 = c.fork(), c.fork()
+    f1.search_repo("owner")
+    f2.search_repo("owner")
+    assert c._shared["code_index"] is not None and f1._shared is f2._shared is c._shared

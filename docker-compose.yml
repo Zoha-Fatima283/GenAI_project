@@ -1,11 +1,59 @@
+# Laptop deployment: PostgreSQL + Redis + API + Celery worker.
+#   cp .env.example .env   (set GEMINI_API_KEY, GITHUB_TOKEN, optionally SERVICE_API_KEY)
+#   docker compose up --build
+# Ports are bound to 127.0.0.1 only: Redis and PostgreSQL here have no strong authentication.
 services:
   db:
     image: pgvector/pgvector:pg16
     environment: { POSTGRES_USER: secure, POSTGRES_PASSWORD: secure, POSTGRES_DB: securespec }
-    ports: ["5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U secure -d securespec"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   redis:
     image: redis:7
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build: .
+    env_file: .env
+    environment: &service-env
+      DATABASE_URL: postgresql+psycopg://secure:secure@db:5432/securespec
+      REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./data:/app/data"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    build: .
+    command: ["celery", "-A", "securespec.service.worker", "worker", "--loglevel=INFO", "--concurrency=2"]
+    env_file: .env
+    environment: *service-env
+    volumes:
+      - ./data:/app/data
+      - hfcache:/home/app/.cache/huggingface      # the embedding model (about 130 MB) is downloaded once
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
 volumes:
   pgdata:
+  hfcache:

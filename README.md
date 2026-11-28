@@ -44,7 +44,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | Repository context retriever (F2) | 🚧 | `securespec/context/` |
 | Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
 | Report with suggested fixes (F5) | ⬜ | |
-| FastAPI service, GitHub App, Celery, Docker deployment (F1, F6) | 🚧 | `securespec/github_client` |
+| FastAPI service, GitHub App, Celery, Docker deployment (F1, F6) | 🚧 | `securespec/github_client`, `securespec/service/` |
 
 ## Repository layout
 

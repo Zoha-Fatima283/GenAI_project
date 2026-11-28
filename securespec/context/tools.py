@@ -4,7 +4,9 @@ All tools are read-only. Each call is recorded in bundle.searched, so every repo
 the files read and the places searched. Tools raise ToolError for bad input or exhausted
 budgets; the agent loop should pass the message back to the model as the tool result.
 """
+import copy
 import posixpath
+import threading
 from typing import Any, Callable, Dict, List, Optional
 
 from securespec.context.code_search import CodeIndex
@@ -53,8 +55,17 @@ class RepoContext:
         self.source = source
         self.semgrep_hook = semgrep_hook
         self._embedder, self._cache_dir = embedder, cache_dir
-        self._code_index: Optional[CodeIndex] = None
+        self._read_budget = read_budget
         self._budget_left = read_budget
+        self._shared = {"code_index": None, "lock": threading.Lock()}     # shared by forks
+
+    def fork(self) -> "RepoContext":
+        """A view for ONE requirement: same bundle, index and search index (so every read and search is
+        still recorded in bundle.searched), but its own read budget, so parallel requirements do not
+        spend each other's budget."""
+        other = copy.copy(self)
+        other._budget_left = self._read_budget
+        return other
 
     # ------------------------------------------------------------ internals
     def _log(self, action: str, target: str, outcome: str) -> None:
@@ -218,9 +229,11 @@ class RepoContext:
         return out
 
     def search_repo(self, query: str, k: int = 5) -> List[Dict[str, Any]]:
-        if self._code_index is None:
-            self._code_index = CodeIndex(self.index, self._embedder, self._cache_dir, self.bundle.commit)
-        hits = self._code_index.search(query, k=min(max(int(k), 1), 10))
+        with self._shared["lock"]:
+            if self._shared["code_index"] is None:
+                self._shared["code_index"] = CodeIndex(self.index, self._embedder, self._cache_dir, self.bundle.commit)
+            code_index = self._shared["code_index"]
+        hits = code_index.search(query, k=min(max(int(k), 1), 10))
         out = []
         for chunk, score in hits:
             lines = (self._text(chunk.file) or "").splitlines()[chunk.start - 1:chunk.end]
