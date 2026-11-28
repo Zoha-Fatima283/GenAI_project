@@ -51,7 +51,7 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | GitHub: PR reading, comment-only review, webhook (F6) | 🚧 | `securespec/github_client/`, `service/`: tested against a fake GitHub; no real PR yet |
 | Streamlit interface, dashboard, feedback buttons (F7) | ✅ | `securespec/ui/`: `AppTest` tests, and the analyse, confirm and report pages used in Docker. Dashboard and feedback buttons not yet checked by hand in Docker. |
 | Hardening: size/rate limits, redaction, JSON logs, cost caps, production checks | ✅ | `securespec/service/hardening.py` |
-| CI, CD, production compose + TLS proxy | 🚧 | `.github/workflows/`, `compose.prod.yml`, `deploy/`: written, never executed |
+| CI, CD, production compose + TLS proxy | 🚧 | CI ✅ passing on GitHub (lint, Semgrep rule tests, 541 tests, migrations check, Docker image builds, dependency audit). CD, `compose.prod.yml` and the TLS proxy: written, never executed |
 | Windows support: environment check, Semgrep on native Windows | ✅ | `scripts/check_env.py`, `scripts/dev.ps1`; the full test suite passes on Windows with a real Semgrep |
 | Verification benchmark: 20 dev items, B1, B2, metrics, eval script | 🚧 | `benchmark/verification/dev/`, `securespec/verify/bench.py`, `scripts/eval_verification.py`; Live run on 4 items only. **Full dev run, the 60-item test split and the second labeller are still missing.** |
 
