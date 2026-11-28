@@ -1,0 +1,78 @@
+rules:
+  - id: shipit-jwt-signature-not-verified
+    languages: [python]
+    severity: ERROR
+    message: A token is decoded without verifying its signature, so anyone can forge it.
+    metadata:
+      asvs: ["v5.0.0-9.1.1"]
+      cwe: "CWE-347"
+    pattern-either:
+      - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+      - pattern: jwt.decode(..., verify=False, ...)
+      - pattern: jwt.get_unverified_claims(...)
+
+  - id: shipit-jwt-none-algorithm
+    languages: [python]
+    severity: ERROR
+    message: The algorithm "none" is accepted for tokens, which disables signature checking.
+    metadata:
+      asvs: ["v5.0.0-9.1.2"]
+      cwe: "CWE-347"
+    pattern-either:
+      - pattern: jwt.decode(..., algorithms=[..., "none", ...], ...)
+      - pattern: jwt.decode(..., algorithms=[..., "None", ...], ...)
+      - pattern: jwt.encode(..., algorithm="none", ...)
+
+  - id: shipit-jwt-hardcoded-key
+    languages: [python]
+    severity: ERROR
+    message: The key used to sign or verify tokens is a string literal in the source code.
+    metadata:
+      asvs: ["v5.0.0-9.1.3"]
+      cwe: "CWE-798"
+    patterns:
+      - pattern-either:
+          - pattern: jwt.encode($PAYLOAD, "...", ...)
+          - pattern: jwt.decode($TOKEN, "...", ...)
+          - pattern: jwt.encode($PAYLOAD, key="...", ...)
+          - pattern: jwt.decode($TOKEN, key="...", ...)
+
+  - id: shipit-weak-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5 and SHA-1 are not approved hash functions for security purposes.
+    metadata:
+      asvs: ["v5.0.0-11.4.1"]
+      cwe: "CWE-328"
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+      - pattern: hashlib.new("md5", ...)
+      - pattern: hashlib.new("sha1", ...)
+
+  - id: shipit-ecb-mode
+    languages: [python]
+    severity: ERROR
+    message: ECB mode leaks patterns in the plaintext; use an authenticated mode such as GCM.
+    metadata:
+      asvs: ["v5.0.0-11.3.1", "v5.0.0-11.3.2"]
+      cwe: "CWE-327"
+    pattern-either:
+      - pattern: $C.new(..., $M.MODE_ECB, ...)
+      - pattern: modes.ECB()
+
+  - id: shipit-insecure-random-secret
+    languages: [python]
+    severity: ERROR
+    message: A secret value (token, password, code, key) is generated with the random module, which is predictable.
+    metadata:
+      asvs: ["v5.0.0-7.2.3", "v5.0.0-6.4.1"]
+      cwe: "CWE-338"
+    patterns:
+      - pattern-either:
+          - pattern: $NAME = random.$F(...)
+          - pattern: $NAME = "".join(random.$F(...) for $_ in ...)
+          - pattern: $NAME = "".join([random.$F(...) for $_ in ...])
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(token|secret|password|passwd|otp|api_?key|session|reset|activation|nonce).*

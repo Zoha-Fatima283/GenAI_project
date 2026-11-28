@@ -1,0 +1,18 @@
+rules:
+  - id: shipit-unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Data is turned back into objects with a format that can run code (pickle, marshal, or YAML without a safe loader).
+    metadata:
+      asvs: ["v5.0.0-1.5.2"]
+      cwe: "CWE-502"
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: shelve.open(...)
+      - pattern: yaml.load($X)
+      - pattern: yaml.load($X, Loader=yaml.Loader)
+      - pattern: yaml.load($X, Loader=yaml.UnsafeLoader)
+      - pattern: yaml.load($X, Loader=yaml.FullLoader)
+      - pattern: yaml.unsafe_load(...)

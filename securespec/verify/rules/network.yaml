@@ -1,0 +1,30 @@
+rules:
+  - id: shipit-tls-verification-disabled
+    languages: [python]
+    severity: ERROR
+    message: Certificate checking is switched off for an outgoing TLS connection, so an attacker on the network can impersonate the server.
+    metadata:
+      asvs: ["v5.0.0-12.3.2"]
+      cwe: "CWE-295"
+    pattern-either:
+      - pattern: requests.$M(..., verify=False, ...)
+      - pattern: httpx.$M(..., verify=False, ...)
+      - pattern: httpx.Client(..., verify=False, ...)
+      - pattern: httpx.AsyncClient(..., verify=False, ...)
+      - pattern: requests.Session().$M(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CTX.verify_mode = ssl.CERT_NONE
+      - pattern: $CTX.check_hostname = False
+
+  - id: shipit-outgoing-requests-follow-redirects
+    languages: [python]
+    severity: WARNING
+    message: An outgoing request is told to follow redirects, so an allowed URL can send the server to an internal or unintended address.
+    metadata:
+      asvs: ["v5.0.0-15.3.2"]
+      cwe: "CWE-918"
+    pattern-either:
+      - pattern: requests.$M(..., allow_redirects=True, ...)
+      - pattern: httpx.$M(..., follow_redirects=True, ...)
+      - pattern: httpx.Client(..., follow_redirects=True, ...)
+      - pattern: httpx.AsyncClient(..., follow_redirects=True, ...)
