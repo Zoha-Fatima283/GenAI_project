@@ -1,0 +1,22 @@
+{
+ "id": "rbac_vuln",
+ "split": "dev",
+ "pair": "rbac",
+ "kind": "complete",
+ "feature_description": "An admin endpoint that deletes a user account by ID",
+ "files": {
+  "app/main.py": "from fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.delete(\"/admin/users/{user_id}\")\ndef delete_user(user_id: int, user=Depends(get_user)):\n    db.delete(User, user_id)\n    return {\"ok\": True}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.1",
+   "truth": "Violated",
+   "why": "admin function reachable by any authenticated user"
+  }
+ ],
+ "note": ""
+}

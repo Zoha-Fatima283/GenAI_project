@@ -1,16 +1,16 @@
-fastapi==0.115.*
-uvicorn[standard]==0.30.*
-pydantic==2.*
+# Runtime for the API and the worker. Semgrep is NOT here on purpose: it pins uvicorn/mcp/starlette and
+# conflicts with this stack, so it lives in its own environment (requirements-semgrep.txt).
+fastapi==0.165.*
+uvicorn[standard]==0.54.*
+pydantic==2.14.*
 pydantic-settings==2.*
-httpx==0.27.*
+httpx==0.29.*
 celery[redis]==5.7.*
-sqlalchemy==2.*
-psycopg[binary]==3.*
+sqlalchemy==2.1.*
+alembic==1.*
+psycopg[binary]==3.3.*
 pgvector==0.3.*
 rank_bm25==0.2.2
-sentence-transformers==3.*
-semgrep==1.*
-streamlit==1.*
-PyJWT[crypto]
-google-genai
-pytest==8.*
+sentence-transformers==5.*
+PyJWT[crypto]==2.*
+google-genai==3.6.*

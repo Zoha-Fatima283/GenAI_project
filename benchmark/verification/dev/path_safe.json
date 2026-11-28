@@ -1,0 +1,22 @@
+{
+ "id": "path_safe",
+ "split": "dev",
+ "pair": "path",
+ "kind": "complete",
+ "feature_description": "An endpoint that lets a user download one of their uploaded files by name",
+ "files": {
+  "app/main.py": "from pathlib import Path\nfrom fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\nBASE = Path(\"/srv/uploads\").resolve()\n\n\n@app.get(\"/files/{name}\")\ndef download(name: str, user=Depends(get_user)):\n    target = (BASE / name).resolve()\n    if not target.is_relative_to(BASE):\n        raise HTTPException(404)\n    return target.read_bytes()\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-5.3.2",
+   "truth": "Satisfied",
+   "why": "resolved path must stay inside the upload directory"
+  }
+ ],
+ "note": ""
+}

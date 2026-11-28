@@ -1,0 +1,14 @@
+rules:
+  - id: shipit-xml-external-entities-enabled
+    languages: [python]
+    severity: ERROR
+    message: An XML parser is configured to resolve external entities or load DTDs, which can read local files or reach internal hosts.
+    metadata:
+      asvs: ["v5.0.0-1.5.1"]
+      cwe: "CWE-611"
+    pattern-either:
+      - pattern: etree.XMLParser(..., resolve_entities=True, ...)
+      - pattern: etree.XMLParser(..., load_dtd=True, ...)
+      - pattern: etree.XMLParser(..., no_network=False, ...)
+      - pattern: $P.setFeature(xml.sax.handler.feature_external_ges, True)
+      - pattern: $P.setFeature(xml.sax.handler.feature_external_pes, True)

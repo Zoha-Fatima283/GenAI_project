@@ -1,12 +1,13 @@
 """Feature description -> capability tags -> candidate ASVS requirements."""
 from pathlib import Path
-from typing import List, Optional
+
 from pydantic import BaseModel
+
 from securespec.asvs_index import load_asvs
 from securespec.capabilities import extract_capabilities
+from securespec.rerank import RERANK_POOL, get_reranker, rerank_hits
 from securespec.retrieval import HybridRetriever
 from securespec.schemas import AsvsRequirement
-from securespec.rerank import RERANK_POOL, get_reranker, rerank_hits
 from securespec.taxonomy import validate_tags
 
 TAGGED_PATH = Path("data/asvs_tagged.jsonl")
@@ -16,20 +17,20 @@ BASE_PATH = Path("data/asvs_v5.jsonl")
 class Candidate(BaseModel):
     requirement: AsvsRequirement
     score: float
-    bm25_rank: Optional[int] = None
-    dense_rank: Optional[int] = None
-    rerank_score: Optional[float] = None
+    bm25_rank: int | None = None
+    dense_rank: int | None = None
+    rerank_score: float | None = None
 
 
 class CandidateSet(BaseModel):
-    capabilities: List[str]
-    rejected_tags: List[str]
+    capabilities: list[str]
+    rejected_tags: list[str]
     tag_filter_applied: bool
     tag_filter_fallback: bool
-    candidates: List[Candidate]
+    candidates: list[Candidate]
 
 
-def load_knowledge_base() -> List[AsvsRequirement]:
+def load_knowledge_base() -> list[AsvsRequirement]:
     return load_asvs(TAGGED_PATH if TAGGED_PATH.exists() else BASE_PATH)
 
 
@@ -37,14 +38,14 @@ def default_retriever() -> HybridRetriever:
     return HybridRetriever(load_knowledge_base())
 
 
-def build_query(description: str, tags: List[str]) -> str:
+def build_query(description: str, tags: list[str]) -> str:
     return description + "\n" + " ".join(t.replace("_", " ") for t in tags)
 
 
 def derive_candidates(description: str, max_level: int = 3, top_k: int = 20,
-                      retriever: Optional[HybridRetriever] = None, call=None,
+                      retriever: HybridRetriever | None = None, call=None,
                       rerank: bool = False, reranker=None,
-                      capabilities: Optional[List[str]] = None) -> CandidateSet:
+                      capabilities: list[str] | None = None) -> CandidateSet:
     if capabilities is None:
         tags, rejected = extract_capabilities(description, call=call)
     else:

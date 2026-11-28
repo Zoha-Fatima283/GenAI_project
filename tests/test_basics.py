@@ -1,5 +1,6 @@
-from securespec.limits import select_files, priority
+from securespec.limits import select_files
 from securespec.taxonomy import validate_tags
+
 
 def test_limits_priority_and_skips():
     files = [("app/models.py", 50, 2000), ("app/routes/invoices.py", 80, 3000),
@@ -19,6 +20,6 @@ def test_taxonomy_rejects_unknown():
     assert ok == ["authentication"] and bad == ["make_coffee"]
 
 def test_downgrade_rule():            # needs pydantic installed
-    from securespec.schemas import VerificationResult, Verdict
+    from securespec.schemas import Verdict, VerificationResult
     r = VerificationResult(asvs_id="v5.0.0-1.1.1", verdict=Verdict.SATISFIED)
     assert r.downgraded_if_unsupported().verdict == Verdict.INSUFFICIENT

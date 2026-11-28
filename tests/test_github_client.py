@@ -11,11 +11,24 @@ import httpx
 import pytest
 
 import securespec.github_client as pkg
+from securespec.github_client import (
+    AppTokenProvider,
+    AuthError,
+    GitHubClient,
+    GitHubError,
+    GitHubSource,
+    NotFound,
+    RateLimited,
+    ReviewComment,
+    StaticTokenProvider,
+    build_token_provider,
+    commentable_lines,
+    filter_commentable,
+    load_pr_task,
+    parse_pr_url,
+    verify_webhook_signature,
+)
 from securespec.github_client import client as client_mod
-from securespec.github_client import (AppTokenProvider, AuthError, GitHubClient, GitHubError, GitHubSource, NotFound,
-                                      RateLimited, ReviewComment, StaticTokenProvider, build_token_provider,
-                                      commentable_lines, filter_commentable, load_pr_task, parse_pr_url,
-                                      verify_webhook_signature)
 from securespec.github_client.auth import APP_PERMISSIONS
 from securespec.github_client.source import extract_python_files
 

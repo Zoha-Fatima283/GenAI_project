@@ -1,5 +1,7 @@
 import hashlib
+
 import numpy as np
+
 from securespec.retrieval import HybridRetriever, rrf_fuse, tokenize
 from securespec.schemas import AsvsRequirement
 

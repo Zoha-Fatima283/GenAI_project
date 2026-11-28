@@ -1,0 +1,22 @@
+{
+ "id": "idor_safe",
+ "split": "dev",
+ "pair": "idor",
+ "kind": "complete",
+ "feature_description": "An endpoint that returns an invoice by its ID to the logged-in user",
+ "files": {
+  "app/main.py": "from fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.get(\"/invoices/{invoice_id}\")\ndef read_invoice(invoice_id: int, user=Depends(get_user)):\n    invoice = db.get(Invoice, invoice_id)\n    if invoice is None or invoice.owner_id != user[\"id\"]:\n        raise HTTPException(404)\n    return invoice\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.2",
+   "truth": "Satisfied",
+   "why": "owner compared with the authenticated user"
+  }
+ ],
+ "note": ""
+}

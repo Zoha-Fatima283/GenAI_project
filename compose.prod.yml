@@ -1,0 +1,41 @@
+# Production overlay:  docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
+# Only the TLS proxy is public (ports 80 and 443). The API, database and Redis are not reachable from the internet.
+# .env must contain: ENVIRONMENT=production, SERVICE_API_KEY, GEMINI_API_KEY (paid tier), AUTO_CREATE_TABLES=false,
+#                    POSTGRES_PASSWORD, DOMAIN, TRUST_PROXY_HEADERS=true, PUBLIC_URL=https://<domain>
+services:
+  db:
+    environment: { POSTGRES_USER: secure, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}", POSTGRES_DB: securespec }
+    ports: !reset []
+    restart: unless-stopped
+  redis:
+    ports: !reset []
+    restart: unless-stopped
+  api:
+    environment:
+      DATABASE_URL: postgresql+psycopg://secure:${POSTGRES_PASSWORD}@db:5432/securespec
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+      AUTO_CREATE_TABLES: "false"
+    ports: !reset []
+    restart: unless-stopped
+  worker:
+    environment:
+      DATABASE_URL: postgresql+psycopg://secure:${POSTGRES_PASSWORD}@db:5432/securespec
+      REDIS_URL: redis://redis:6379/0
+      ENVIRONMENT: production
+      AUTO_CREATE_TABLES: "false"
+    restart: unless-stopped
+  ui:
+    ports: !reset []
+    restart: unless-stopped
+  proxy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN:?set DOMAIN}" }
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [ui]
+    restart: unless-stopped
+volumes:
+  caddy_data:

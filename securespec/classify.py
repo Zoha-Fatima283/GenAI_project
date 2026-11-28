@@ -8,7 +8,7 @@ No LLM here. Rules follow Section 4.3 of the proposal:
   Not applicable the judge said no, or the requirement is process-only.
 Candidate order (retrieval/rerank rank) decides which Mandatory items survive the cap.
 """
-from typing import List, Sequence
+from collections.abc import Sequence
 
 from securespec.judge import JudgeResult
 from securespec.schemas import DerivedRequirement, ReqClass
@@ -22,14 +22,14 @@ def _derived(req, cls: ReqClass, reason: str, phrase: str = "") -> DerivedRequir
 
 def classify_candidates(candidates: Sequence, judged: JudgeResult, capabilities: Sequence[str],
                         target_level: int = 1,
-                        max_mandatory: int = MAX_MANDATORY) -> List[DerivedRequirement]:
+                        max_mandatory: int = MAX_MANDATORY) -> list[DerivedRequirement]:
     """`candidates` need .requirement (AsvsRequirement). Returns Mandatory, then Recommended,
     then Not applicable, each group in candidate (rank) order. Items demoted by the
     Mandatory cap are appended to the end of the Recommended group."""
     caps = set(capabilities)
-    mandatory: List[DerivedRequirement] = []
-    recommended: List[DerivedRequirement] = []
-    not_applicable: List[DerivedRequirement] = []
+    mandatory: list[DerivedRequirement] = []
+    recommended: list[DerivedRequirement] = []
+    not_applicable: list[DerivedRequirement] = []
 
     for c in candidates:
         req = c.requirement

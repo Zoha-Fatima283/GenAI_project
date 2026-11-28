@@ -13,8 +13,11 @@ class Settings(BaseSettings):
     # LLM configuration
     
     llm_provider: str = "gemini"
-    llm_model: str = "gemini-3.5-flash-lite"
-    gemini_api_key: SecretStr
+    llm_model: str = "gemini-3.5-flash-lite"          # derivation stages (capabilities, applicability judge)
+    verify_model: str = "gemini-3.6-flash"            # verification agent
+    verifier_model: str = "gemini-3.6-flash"          # independent verifier pass
+    # Optional at import time so the UI container and offline tests need no key; llm.py fails loudly at call time.
+    gemini_api_key: SecretStr = SecretStr("")
 
     # LLM reliability
     llm_timeout_s: int = 90

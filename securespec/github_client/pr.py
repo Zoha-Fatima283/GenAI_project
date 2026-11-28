@@ -1,11 +1,11 @@
 """Pull request helpers: load a pull request for analysis, and decide which lines can take inline comments."""
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Dict, List, Sequence, Set, Tuple
 
 from securespec.context.models import ChangedFile
 from securespec.github_client.client import GitHubClient, parse_pr_url
-from securespec.github_client.models import PRFile, PullRequest, ReviewComment
+from securespec.github_client.models import PullRequest, ReviewComment
 from securespec.github_client.source import GitHubSource
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
@@ -14,17 +14,17 @@ _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 @dataclass
 class PRTask:
     pr: PullRequest
-    changed: List[ChangedFile]          # input for securespec.context.build_context
-    removed: List[str]                  # deleted files: nothing to analyse
+    changed: list[ChangedFile]          # input for securespec.context.build_context
+    removed: list[str]                  # deleted files: nothing to analyse
     files_truncated: bool               # the pull request has more files than were fetched
     source: GitHubSource                # the repository at the pull request head commit
-    commentable: Dict[str, Set[int]]    # path -> new-file lines that GitHub accepts inline comments on
+    commentable: dict[str, set[int]]    # path -> new-file lines that GitHub accepts inline comments on
 
 
-def commentable_lines(patch: str) -> Set[int]:
+def commentable_lines(patch: str) -> set[int]:
     """New-file line numbers visible in a unified diff (added and context lines). GitHub rejects
     the whole review if one inline comment points anywhere else."""
-    lines: Set[int] = set()
+    lines: set[int] = set()
     n = 0
     in_hunk = False
     for row in (patch or "").splitlines():
@@ -39,8 +39,8 @@ def commentable_lines(patch: str) -> Set[int]:
     return lines
 
 
-def filter_commentable(comments: Sequence[ReviewComment], commentable: Dict[str, Set[int]]
-                       ) -> Tuple[List[ReviewComment], List[ReviewComment]]:
+def filter_commentable(comments: Sequence[ReviewComment], commentable: dict[str, set[int]]
+                       ) -> tuple[list[ReviewComment], list[ReviewComment]]:
     """(inline, overflow). Overflow comments should be added to the review body instead of being dropped."""
     inline, overflow = [], []
     for c in comments:

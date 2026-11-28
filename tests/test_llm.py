@@ -2,7 +2,7 @@
 import pytest
 from pydantic import BaseModel
 
-from securespec.llm import generate_structured, LLMError
+from securespec.llm import LLMError, generate_structured
 
 
 class Out(BaseModel):

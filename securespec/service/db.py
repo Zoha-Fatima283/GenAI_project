@@ -2,10 +2,10 @@
 
 Privacy (proposal section 7): pasted code is kept only while a run needs it and is removed when the run
 ends; what stays is the findings, short evidence, the context record (locations, no source) and a hash."""
-from datetime import datetime, timezone
-from typing import Iterable, Optional
+from collections.abc import Iterable
+from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, create_engine, update
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
@@ -19,15 +19,15 @@ STATUSES = (QUEUED, DERIVING, AWAITING, VERIFYING, DONE, FAILED)
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
-def iso(dt: Optional[datetime]) -> Optional[str]:
+def iso(dt: datetime | None) -> str | None:
     if dt is None:
         return None
     if dt.tzinfo is None:                           # SQLite drops the zone; everything is stored as UTC
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).isoformat(timespec="seconds")
 
 
 class Base(DeclarativeBase):
@@ -41,17 +41,21 @@ class Run(Base):
     mode: Mapped[str] = mapped_column(String(16))                       # snippet | pull_request
     description: Mapped[str] = mapped_column(Text)
     target_level: Mapped[int] = mapped_column(Integer, default=1)
-    pr_url: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
-    head_sha: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    pr_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    head_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
     assumptions: Mapped[list] = mapped_column(JSONType, default=list)
-    code: Mapped[Optional[str]] = mapped_column(Text, nullable=True)    # snippet mode only; cleared when the run ends
-    code_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    derivation: Mapped[Optional[dict]] = mapped_column(JSONType, nullable=True)   # DerivationRun
-    results: Mapped[Optional[list]] = mapped_column(JSONType, nullable=True)      # [VerificationResult]
-    context: Mapped[Optional[dict]] = mapped_column(JSONType, nullable=True)      # ContextBundle (no source code)
+    code: Mapped[str | None] = mapped_column(Text, nullable=True)    # snippet mode only; cleared when the run ends
+    code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    derivation: Mapped[dict | None] = mapped_column(JSONType, nullable=True)   # DerivationRun
+    results: Mapped[list | None] = mapped_column(JSONType, nullable=True)      # [VerificationResult]
+    context: Mapped[dict | None] = mapped_column(JSONType, nullable=True)      # ContextBundle (no source code)
     warnings: Mapped[list] = mapped_column(JSONType, default=list)
-    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    verify_started_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    post_review: Mapped[bool] = mapped_column(Boolean, default=False)    # post the result as a COMMENT review (pull_request mode)
+    review_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)          # model spend of the verification (estimate from token counts)
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0)
+    verify_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -64,6 +68,19 @@ class RunEvent(Base):
     time: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     kind: Mapped[str] = mapped_column(String(40))
     detail: Mapped[str] = mapped_column(Text, default="")
+
+
+class FindingFeedback(Base):
+    """The developer's verdict on one finding: the feedback loop of the dashboard (F7). One row per run + requirement."""
+    __tablename__ = "finding_feedback"
+    __table_args__ = (UniqueConstraint("run_id", "asvs_id", name="uq_feedback_run_req"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(36), ForeignKey("runs.id"), index=True)
+    asvs_id: Mapped[str] = mapped_column(String(40))
+    verdict_shown: Mapped[str] = mapped_column(String(32))
+    label: Mapped[str] = mapped_column(String(16))                       # useful | wrong | unclear
+    comment: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 def make_engine(url: str) -> Engine:

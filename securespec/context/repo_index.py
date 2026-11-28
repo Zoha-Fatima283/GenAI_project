@@ -3,7 +3,6 @@ inclusion graph (include_router chains), Annotated dependency aliases, definitio
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
 
 from securespec.context.astinfo import CallSite, FuncFacts, ModuleInfo, parse_module
 from securespec.context.models import DependencyRef, RouteInfo
@@ -18,44 +17,50 @@ _ORM_BASES = {"Base", "DeclarativeBase", "DeclarativeBaseNoMeta", "SQLModel", "M
 @dataclass
 class Resolution:
     status: str                         # repo | stdlib | external | missing | unparsed | unknown
-    file: Optional[str] = None
-    qualname: Optional[str] = None
-    kind: Optional[str] = None          # function | class | variable | module
+    file: str | None = None
+    qualname: str | None = None
+    kind: str | None = None          # function | class | variable | module
     note: str = ""
 
 
 @dataclass
 class Inclusion:
-    parent: Tuple[str, str]             # (file, variable) the router is included into
-    deps: List[DependencyRef]
+    parent: tuple[str, str]             # (file, variable) the router is included into
+    deps: list[DependencyRef]
     file: str                           # file containing the include_router call
     line: int
     end_line: int
 
 
 class RepoIndex:
-    def __init__(self, source: FileSource, max_files: int = MAX_INDEX_FILES,
-                 max_file_bytes: int = MAX_INDEX_FILE_BYTES):
+    def __init__(self, source: FileSource, max_files: int | None = None,
+                 max_file_bytes: int | None = None):
+        max_files = MAX_INDEX_FILES if max_files is None else max_files
+        max_file_bytes = MAX_INDEX_FILE_BYTES if max_file_bytes is None else max_file_bytes
         self.source = source
-        self.texts: Dict[str, str] = {}
-        self.modules: Dict[str, ModuleInfo] = {}
-        self.notes: List[str] = []
+        self.not_indexed: list[tuple[str, str]] = []      # (path or summary, reason): repository code nobody read
+        self.texts: dict[str, str] = {}
+        self.modules: dict[str, ModuleInfo] = {}
+        self.notes: list[str] = []
         paths = sorted(source.list_python_files())
         if len(paths) > max_files:
             self.notes.append(f"repository has {len(paths)} Python files; only the first {max_files} were indexed")
+            self.not_indexed.append((f"{len(paths) - max_files} Python files beyond the first {max_files}",
+                                     f"repository has {len(paths)} Python files; only the first {max_files} were indexed"))
         for p in paths[:max_files]:
             text = source.read(p)
             if text is None:
                 continue
             if len(text.encode("utf-8", "ignore")) > max_file_bytes:
                 self.notes.append(f"{p} was not indexed: larger than {max_file_bytes} bytes")
+                self.not_indexed.append((p, f"larger than {max_file_bytes} bytes, not read"))
                 continue
             self.texts[p] = text
             self.modules[p] = parse_module(p, text)
         self._build()
 
     # ------------------------------------------------------------ building
-    def ensure(self, path: str) -> Optional[ModuleInfo]:
+    def ensure(self, path: str) -> ModuleInfo | None:
         """Index a file that was not in the listing (for example a changed file)."""
         if path not in self.modules and path.endswith(".py"):
             text = self.source.read(path)
@@ -66,7 +71,7 @@ class RepoIndex:
         return self.modules.get(path)
 
     def _build(self) -> None:
-        self._by_module: Dict[str, List[str]] = defaultdict(list)
+        self._by_module: dict[str, list[str]] = defaultdict(list)
         self._top_names = set()
         for p in self.modules:
             parts = p[:-3].split("/")
@@ -77,8 +82,8 @@ class RepoIndex:
                 self._by_module[".".join(parts[i:])].append(p)
         for cands in self._by_module.values():
             cands.sort(key=lambda c: (len(c), c))
-        self.inclusions: Dict[Tuple[str, str], List[Inclusion]] = defaultdict(list)
-        self.unresolved_includes: List[Tuple[str, int, str]] = []
+        self.inclusions: dict[tuple[str, str], list[Inclusion]] = defaultdict(list)
+        self.unresolved_includes: list[tuple[str, int, str]] = []
         for path, mod in self.modules.items():
             for inc in mod.includes:
                 res = self.resolve_name(path, inc.router_expr)
@@ -90,14 +95,14 @@ class RepoIndex:
                     self.unresolved_includes.append((path, inc.line, inc.router_expr))
 
     # ------------------------------------------------------------ module / name resolution
-    def _file_for(self, parts: List[str]) -> Optional[str]:
+    def _file_for(self, parts: list[str]) -> str | None:
         base = "/".join(parts)
         for cand in (base + ".py", base + "/__init__.py"):
             if cand in self.modules:
                 return cand
         return None
 
-    def resolve_module(self, module: str, level: int, from_path: str) -> Optional[str]:
+    def resolve_module(self, module: str, level: int, from_path: str) -> str | None:
         if level > 0:
             base = from_path.split("/")[:-1]
             if level - 1 > len(base):
@@ -115,7 +120,7 @@ class RepoIndex:
             return Resolution("missing", note=f"module '{module or '.'}' looks like repository code but was not found")
         return Resolution("external", note=f"third-party package '{top}' (not in the repository)")
 
-    def _unparsed(self, mp: str) -> Optional[Resolution]:
+    def _unparsed(self, mp: str) -> Resolution | None:
         """A file that failed to parse must never look like a file that defines nothing."""
         err = self.modules[mp].error
         if err:
@@ -123,7 +128,7 @@ class RepoIndex:
         return None
 
     @staticmethod
-    def _lookup_def(mod: ModuleInfo, parts: List[str]):
+    def _lookup_def(mod: ModuleInfo, parts: list[str]):
         q = ".".join(parts)
         if q in mod.defs:
             return mod.defs[q]
@@ -132,10 +137,10 @@ class RepoIndex:
             return head
         return None
 
-    def _submodule(self, package_file: str, name: str) -> Optional[str]:
+    def _submodule(self, package_file: str, name: str) -> str | None:
         return self._file_for(package_file.split("/")[:-1] + [name])
 
-    def _in_module(self, mp: str, rest: List[str], hops: int) -> Resolution:
+    def _in_module(self, mp: str, rest: list[str], hops: int) -> Resolution:
         if not rest:
             return Resolution("repo", mp, None, "module")
         bad = self._unparsed(mp)
@@ -195,7 +200,7 @@ class RepoIndex:
         return self._classify_missing(imp.module, imp.level)
 
     # ------------------------------------------------------------ dependencies and routes
-    def alias_dependencies(self, path: str, alias: str) -> List[DependencyRef]:
+    def alias_dependencies(self, path: str, alias: str) -> list[DependencyRef]:
         mod = self.modules.get(path)
         if mod and alias in mod.aliases:
             return mod.aliases[alias]
@@ -204,7 +209,7 @@ class RepoIndex:
             return self.modules[res.file].aliases.get(res.qualname or "", [])
         return []
 
-    def function_dependencies(self, path: str, qualname: str) -> List[DependencyRef]:
+    def function_dependencies(self, path: str, qualname: str) -> list[DependencyRef]:
         """Depends() of a function: direct ones plus those hidden behind Annotated aliases."""
         mod = self.modules.get(path)
         facts = mod.funcs.get(qualname) if mod else None
@@ -219,9 +224,9 @@ class RepoIndex:
     def router_chain(self, file: str, var: str):
         """Everything above a router: dependencies set on the router, on each include_router
         call and on parent routers / the app; the inclusion sites; the app nodes."""
-        deps: List[DependencyRef] = []
-        nodes: List[Tuple[str, str]] = []
-        incs: List[Inclusion] = []
+        deps: list[DependencyRef] = []
+        nodes: list[tuple[str, str]] = []
+        incs: list[Inclusion] = []
         seen, queue = set(), [(file, var)]
         while queue:
             key = queue.pop(0)
@@ -244,7 +249,7 @@ class RepoIndex:
                 uniq.append(d)
         return uniq, nodes, incs
 
-    def routes_in(self, path: str) -> List[RouteInfo]:
+    def routes_in(self, path: str) -> list[RouteInfo]:
         mod = self.modules.get(path)
         if not mod:
             return []
@@ -253,7 +258,7 @@ class RepoIndex:
             own = list(r.dependencies)
             for param, alias in (mod.funcs[r.function].alias_params if r.function in mod.funcs else []):
                 own += [d.model_copy(update={"where": f"param:{param}"}) for d in self.alias_dependencies(path, alias)]
-            inherited: List[DependencyRef] = []
+            inherited: list[DependencyRef] = []
             if r.router and r.router in mod.routers:
                 inherited = self.router_chain(path, r.router)[0]
             out.append(r.model_copy(update={"dependencies": own, "inherited_dependencies": inherited}))
@@ -285,7 +290,7 @@ class RepoIndex:
         return out
 
     def callers(self, symbol: str, limit: int = 50):
-        out: List[Tuple[str, CallSite]] = []
+        out: list[tuple[str, CallSite]] = []
         for path in sorted(self.modules):
             for c in self.modules[path].callsites:
                 if c.callee == symbol or c.callee.endswith("." + symbol):
@@ -294,6 +299,6 @@ class RepoIndex:
                         return out
         return out
 
-    def facts(self, path: str, qualname: str) -> Optional[FuncFacts]:
+    def facts(self, path: str, qualname: str) -> FuncFacts | None:
         mod = self.modules.get(path)
         return mod.funcs.get(qualname) if mod else None

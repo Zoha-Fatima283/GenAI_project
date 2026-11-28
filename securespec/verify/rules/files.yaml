@@ -1,0 +1,27 @@
+rules:
+  - id: shipit-path-traversal-from-route-parameter
+    languages: [python]
+    mode: taint
+    severity: ERROR
+    message: A value taken from the request is used as a file path without being reduced to a plain file name.
+    metadata:
+      asvs: ["v5.0.0-5.3.2"]
+      cwe: "CWE-22"
+    pattern-sources:
+      - patterns:
+          - pattern-inside: |
+              @$APP.$METHOD(...)
+              def $F(..., $P, ...):
+                  ...
+          - focus-metavariable: $P
+    pattern-sanitizers:
+      - pattern: os.path.basename(...)
+      - pattern: secure_filename(...)
+      - pattern: Path(...).name
+      - pattern: int(...)
+    pattern-sinks:
+      - pattern: open($X, ...)
+      - pattern: FileResponse($X, ...)
+      - pattern: Path($X).read_text(...)
+      - pattern: Path($X).read_bytes(...)
+      - pattern: os.path.join($BASE, $X)

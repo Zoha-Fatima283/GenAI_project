@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
-from tests.test_service import CODE, DESC, Harness
 from securespec.service.api import create_app
+from tests.test_service import CODE, DESC, Harness
 
 
 def test_celery_tasks_drive_the_whole_flow_when_run_eagerly(tmp_path, monkeypatch):

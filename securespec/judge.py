@@ -6,7 +6,7 @@ unknown or duplicate IDs are dropped, and the quoted phrase must really appear i
 description. The Mandatory/Recommended class is assigned later by the classifier.
 """
 import re
-from typing import Dict, List, Optional, Sequence
+from collections.abc import Sequence
 
 from pydantic import BaseModel
 
@@ -31,7 +31,7 @@ class JudgeItem(BaseModel):
 
 
 class JudgeBatch(BaseModel):
-    items: List[JudgeItem]
+    items: list[JudgeItem]
 
 
 # ---- what the rest of the pipeline receives (validated) -------------------
@@ -44,9 +44,9 @@ class Judgement(BaseModel):
 
 
 class JudgeResult(BaseModel):
-    judgements: Dict[str, Judgement] = {}
-    unjudged: List[str] = []    # candidates the LLM skipped or whose batch failed
-    warnings: List[str] = []
+    judgements: dict[str, Judgement] = {}
+    unjudged: list[str] = []    # candidates the LLM skipped or whose batch failed
+    warnings: list[str] = []
 
 
 # ---- deterministic helpers ------------------------------------------------
@@ -79,7 +79,7 @@ def _prompt(description: str, capabilities: Sequence[str], batch) -> str:
 
 
 def judge_candidates(description: str, capabilities: Sequence[str], candidates: Sequence,
-                     call: Optional[object] = None,
+                     call: object | None = None,
                      batch_size: int = BATCH_SIZE) -> JudgeResult:
     """Judge candidates in batches. `candidates` need .requirement.asvs_id and .text."""
     result = JudgeResult()

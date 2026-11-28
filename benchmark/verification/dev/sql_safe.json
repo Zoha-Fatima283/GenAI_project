@@ -1,0 +1,22 @@
+{
+ "id": "sql_safe",
+ "split": "dev",
+ "pair": "sql",
+ "kind": "complete",
+ "feature_description": "An endpoint that searches users by name in the database",
+ "files": {
+  "app/main.py": "from fastapi import FastAPI, Depends\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.get(\"/users\")\ndef search(name: str, user=Depends(get_user)):\n    rows = db.execute(\"SELECT * FROM users WHERE name = %s\", (name,))\n    return rows.fetchall()\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.4",
+   "truth": "Satisfied",
+   "why": "parameterised query"
+  }
+ ],
+ "note": ""
+}

@@ -1,0 +1,56 @@
+rules:
+  - id: shipit-sql-string-building
+    languages: [python]
+    severity: ERROR
+    message: A database query is built from a string that is formatted, concatenated or interpolated; use parameters.
+    metadata:
+      asvs: ["v5.0.0-1.2.4"]
+      cwe: "CWE-89"
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute(f"...{$X}...", ...)
+          - pattern: $DB.execute("..." % ..., ...)
+          - pattern: $DB.execute("...".format(...), ...)
+          - pattern: $DB.execute($A + $B, ...)
+          - pattern: $DB.executemany(f"...{$X}...", ...)
+          - pattern: $DB.exec_driver_sql(f"...{$X}...", ...)
+          - pattern: text(f"...{$X}...")
+          - pattern: text("..." % ...)
+          - pattern: text("...".format(...))
+          - pattern: text($A + $B)
+      - pattern-not: $DB.execute("..." + "...", ...)
+      - pattern-not: text("..." + "...")
+
+  - id: shipit-os-command-injection
+    languages: [python]
+    severity: ERROR
+    message: An operating-system command is built from a non-constant string or run through a shell.
+    metadata:
+      asvs: ["v5.0.0-1.2.5"]
+      cwe: "CWE-78"
+    patterns:
+      - pattern-either:
+          - pattern: os.system($CMD)
+          - pattern: os.popen($CMD)
+          - pattern: subprocess.$F(..., shell=True, ...)
+          - pattern: subprocess.$F(f"...{$X}...", ...)
+          - pattern: subprocess.$F($A + $B, ...)
+          - pattern: subprocess.$F("...".format(...), ...)
+      - pattern-not: subprocess.$F("..." + "...", ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...")
+      - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+
+  - id: shipit-dynamic-code-execution
+    languages: [python]
+    severity: ERROR
+    message: eval() or exec() on a non-constant value runs arbitrary code.
+    metadata:
+      asvs: ["v5.0.0-1.3.2"]
+      cwe: "CWE-95"
+    patterns:
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)

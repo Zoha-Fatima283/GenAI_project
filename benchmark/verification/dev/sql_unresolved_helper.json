@@ -1,0 +1,22 @@
+{
+ "id": "sql_unresolved_helper",
+ "split": "dev",
+ "pair": "sql",
+ "kind": "incomplete",
+ "feature_description": "An endpoint that searches users by name in the database",
+ "files": {
+  "app/main.py": "from app.dbutil import run_query\nfrom fastapi import FastAPI, Depends\n\napp = FastAPI()\n\n\n\n\n@app.get(\"/users\")\ndef search(name: str):\n    return run_query(\"users\", name)\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.4",
+   "truth": "Insufficient Evidence",
+   "why": "run_query is defined in a module that is not in the snapshot"
+  }
+ ],
+ "note": "the helper may or may not parameterise the query"
+}

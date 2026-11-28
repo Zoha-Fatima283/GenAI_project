@@ -7,9 +7,22 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class ServiceSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
+    environment: str = "development"                 # "production" refuses to start without the keys it needs
     service_api_key: SecretStr = SecretStr("")       # empty = no authentication (laptop development only)
+    max_body_bytes: int = 2_000_000                  # largest request body accepted by the API (webhook payloads included)
+    rate_limit_per_minute: int = 20                  # run creations + webhook calls per client per minute; 0 = off
+    trust_proxy_headers: bool = False                # true only behind our own reverse proxy: use X-Forwarded-For as the client
+    daily_cost_cap_usd: float = 10.0                 # all runs together; when reached, new verifications are refused (429)
     run_timeout_s: float = 600                       # verification of one run
     derive_timeout_s: float = 180                    # requirement derivation of one run
+    auto_create_tables: bool = True                  # dev/laptop; production sets false and runs `alembic upgrade head`
+    github_allowed_repos: str = ""                    # comma-separated owner/repo allowed to trigger webhook runs; empty = none
+    public_url: str = ""                              # base URL of the interface, used in review links
+    semgrep_enabled: bool = True                     # one Semgrep run per verification run; failure degrades to 'not run'
+    semgrep_timeout_s: float = 60
+    run_cost_cap_usd: float = 1.0                    # per run; when reached, remaining requirements become Insufficient Evidence
+    price_in_per_m: float = 0.50                     # USD per million input tokens (ESTIMATE: set from the current price list)
+    price_out_per_m: float = 3.00                    # USD per million output tokens (ESTIMATE)
     verify_workers: int = 3                          # Table 14: requirements verified in batches of up to 3
     verifier: str = "securespec.verify:verify_requirement"   # "module:function", ZF's engine
 

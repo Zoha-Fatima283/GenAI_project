@@ -1,0 +1,76 @@
+rules:
+  - id: shipit-cors-allow-all-origins
+    languages: [python]
+    severity: ERROR
+    message: CORS allows every origin, so any website can read responses from a logged-in user's browser.
+    metadata:
+      asvs: ["v5.0.0-3.4.2"]
+      cwe: "CWE-942"
+    pattern-either:
+      - pattern: $APP.add_middleware(CORSMiddleware, ..., allow_origins=["*"], ...)
+      - pattern: $APP.add_middleware(CORSMiddleware, ..., allow_origin_regex=".*", ...)
+
+  - id: shipit-secret-in-get-parameters
+    languages: [python]
+    severity: WARNING
+    message: A GET endpoint takes a password, token or key as a parameter; it would be written to URLs and logs.
+    metadata:
+      asvs: ["v5.0.0-14.2.1"]
+      cwe: "CWE-598"
+    patterns:
+      - pattern: |
+          @$APP.get(...)
+          def $F(..., $P: $T, ...):
+              ...
+      - metavariable-regex:
+          metavariable: $P
+          regex: (?i)^(password|passwd|pwd|secret|api_?key|access_?token|auth_?token)$
+
+  - id: shipit-html-response-from-string-building
+    languages: [python]
+    severity: ERROR
+    message: An HTML response is built by interpolating values into a string without output encoding.
+    metadata:
+      asvs: ["v5.0.0-1.2.1"]
+      cwe: "CWE-79"
+    patterns:
+      - pattern-either:
+          - pattern: HTMLResponse(f"...{$X}...", ...)
+          - pattern: HTMLResponse(content=f"...{$X}...", ...)
+          - pattern: HTMLResponse("..." % ..., ...)
+          - pattern: HTMLResponse("...".format(...), ...)
+          - pattern: HTMLResponse($A + $B, ...)
+          - patterns:
+              - pattern-inside: |
+                  @$APP.$M(..., response_class=HTMLResponse, ...)
+                  def $F(...):
+                      ...
+              - pattern: return f"...{$X}..."
+      - pattern-not: HTMLResponse(f"...{html.escape(...)}...", ...)
+      - pattern-not: HTMLResponse(f"...{escape(...)}...", ...)
+      - pattern-not: return f"...{html.escape(...)}..."
+      - pattern-not: return f"...{escape(...)}..."
+      - pattern-not: HTMLResponse("..." + "...", ...)
+
+  - id: shipit-jinja-autoescape-off
+    languages: [python]
+    severity: ERROR
+    message: Template auto-escaping is turned off, so untrusted values are written into HTML as they are.
+    metadata:
+      asvs: ["v5.0.0-1.2.1"]
+      cwe: "CWE-79"
+    pattern-either:
+      - pattern: jinja2.Environment(..., autoescape=False, ...)
+      - pattern: Environment(..., autoescape=False, ...)
+
+  - id: shipit-debug-mode-enabled
+    languages: [python]
+    severity: WARNING
+    message: Debug mode is switched on in code, which can expose stack traces and internals in production.
+    metadata:
+      asvs: ["v5.0.0-13.4.2"]
+      cwe: "CWE-489"
+    pattern-either:
+      - pattern: FastAPI(..., debug=True, ...)
+      - pattern: Starlette(..., debug=True, ...)
+      - pattern: $APP.debug = True

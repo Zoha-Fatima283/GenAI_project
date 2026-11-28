@@ -1,0 +1,22 @@
+{
+ "id": "path_vuln",
+ "split": "dev",
+ "pair": "path",
+ "kind": "complete",
+ "feature_description": "An endpoint that lets a user download one of their uploaded files by name",
+ "files": {
+  "app/main.py": "from fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.get(\"/files/{name}\")\ndef download(name: str, user=Depends(get_user)):\n    return open(\"/srv/uploads/\" + name, \"rb\").read()\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-5.3.2",
+   "truth": "Violated",
+   "why": "name used as a path without normalisation: ../ escapes the directory"
+  }
+ ],
+ "note": ""
+}

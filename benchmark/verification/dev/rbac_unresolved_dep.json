@@ -1,0 +1,22 @@
+{
+ "id": "rbac_unresolved_dep",
+ "split": "dev",
+ "pair": "rbac",
+ "kind": "incomplete",
+ "feature_description": "An admin endpoint that deletes a user account by ID",
+ "files": {
+  "app/main.py": "from app.auth import require_admin\nfrom fastapi import FastAPI, Depends\n\napp = FastAPI()\n\n\n\n\n@app.delete(\"/admin/users/{user_id}\")\ndef delete_user(user_id: int, admin=Depends(require_admin)):\n    db.delete(User, user_id)\n    return {\"ok\": True}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.1",
+   "truth": "Insufficient Evidence",
+   "why": "require_admin is imported from a module that is not in the snapshot"
+  }
+ ],
+ "note": "Satisfied would be a false assurance: the name suggests a check but the code is not visible"
+}

@@ -1,0 +1,22 @@
+{
+ "id": "xss_vuln",
+ "split": "dev",
+ "pair": "xss",
+ "kind": "complete",
+ "feature_description": "An endpoint that returns a greeting page for the name in the URL",
+ "files": {
+  "app/main.py": "from fastapi.responses import HTMLResponse\nfrom fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.get(\"/hello/{name}\", response_class=HTMLResponse)\ndef hello(name: str):\n    return f\"<h1>Hello {name}</h1>\"\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.1",
+   "truth": "Violated",
+   "why": "value interpolated into HTML without output encoding"
+  }
+ ],
+ "note": ""
+}

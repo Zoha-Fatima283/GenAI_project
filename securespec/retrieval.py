@@ -1,9 +1,9 @@
 """Hybrid retrieval over ASVS: BM25 + dense embeddings + reciprocal rank fusion."""
 import hashlib
 import re
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Hashable, List, Optional, Sequence, Tuple
 
 import numpy as np
 from rank_bm25 import BM25Okapi
@@ -19,13 +19,13 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 _STOP = frozenset("a an and are as at be by for from in is it of on or that the to with".split())
 
 
-def tokenize(text: str) -> List[str]:
+def tokenize(text: str) -> list[str]:
     return [t for t in _TOKEN.findall(text.lower()) if t not in _STOP]
 
 
-def rrf_fuse(rankings: Sequence[Sequence[Hashable]], k: int = RRF_K) -> List[Tuple[Hashable, float]]:
+def rrf_fuse(rankings: Sequence[Sequence[Hashable]], k: int = RRF_K) -> list[tuple[Hashable, float]]:
     """Reciprocal rank fusion: score = sum over rankings of 1 / (k + rank)."""
-    scores: Dict[Hashable, float] = {}
+    scores: dict[Hashable, float] = {}
     for ranking in rankings:
         for rank, key in enumerate(ranking, start=1):
             scores[key] = scores.get(key, 0.0) + 1.0 / (k + rank)
@@ -51,13 +51,13 @@ class BgeEmbedder:
 class Hit:
     req: AsvsRequirement
     score: float
-    bm25_rank: Optional[int] = None
-    dense_rank: Optional[int] = None
-    rerank_score: Optional[float] = None
+    bm25_rank: int | None = None
+    dense_rank: int | None = None
+    rerank_score: float | None = None
 
 @dataclass
 class SearchResult:
-    hits: List[Hit]
+    hits: list[Hit]
     tag_filter_applied: bool
     tag_filter_fallback: bool   # tags were given but too few requirements matched
     pool_size: int
@@ -69,12 +69,12 @@ def doc_text(r: AsvsRequirement) -> str:
 
 class HybridRetriever:
     def __init__(self, reqs: Sequence[AsvsRequirement], embedder=None,
-                 cache_path: Optional[Path] = Path("data/asvs_embeddings.npz")):
+                 cache_path: Path | None = Path("data/asvs_embeddings.npz")):
         self.reqs = list(reqs)
         self._embedder = embedder or BgeEmbedder()
         self._cache_path = Path(cache_path) if cache_path else None
         self._bm25 = BM25Okapi([tokenize(doc_text(r)) for r in self.reqs])
-        self._matrix: Optional[np.ndarray] = None
+        self._matrix: np.ndarray | None = None
 
     def _fingerprint(self) -> str:
         h = hashlib.sha256(EMBED_MODEL.encode())
@@ -98,7 +98,7 @@ class HybridRetriever:
             np.savez(self._cache_path, fingerprint=np.array(fp), matrix=self._matrix)
         return self._matrix
 
-    def _pool(self, tags, max_level, min_pool) -> Tuple[List[int], bool, bool]:
+    def _pool(self, tags, max_level, min_pool) -> tuple[list[int], bool, bool]:
         allowed = [i for i, r in enumerate(self.reqs) if r.level <= max_level]
         wanted = set(tags or [])
         if not wanted:
@@ -108,9 +108,9 @@ class HybridRetriever:
             return tagged, True, False
         return allowed, True, True      # too few matches: skip the filter, and say so
 
-    def search(self, query: str, tags: Optional[Sequence[str]] = None, max_level: int = 3,
+    def search(self, query: str, tags: Sequence[str] | None = None, max_level: int = 3,
            top_k: int = 20, mode: str = "hybrid",
-           min_pool: Optional[int] = None) -> SearchResult:
+           min_pool: int | None = None) -> SearchResult:
         if mode not in MODES:
             raise ValueError(f"mode must be one of {MODES}")
         pool, applied, fallback = self._pool(tags, max_level, min_pool if min_pool is not None else top_k)

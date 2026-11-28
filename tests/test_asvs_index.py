@@ -1,7 +1,7 @@
 
 import json
 
-from securespec.asvs_index import load_asvs, filter_requirements
+from securespec.asvs_index import filter_requirements, load_asvs
 
 
 def test_load_asvs(tmp_path):

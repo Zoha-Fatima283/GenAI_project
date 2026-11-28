@@ -1,0 +1,22 @@
+{
+ "id": "cmd_vuln",
+ "split": "dev",
+ "pair": "cmd",
+ "kind": "complete",
+ "feature_description": "An endpoint that pings a host name given by the user to check connectivity",
+ "files": {
+  "app/main.py": "import os\nfrom fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.get(\"/ping\")\ndef ping(host: str, user=Depends(get_user)):\n    return {\"rc\": os.system(f\"ping -c 1 {host}\")}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.5",
+   "truth": "Violated",
+   "why": "request value interpolated into a shell command"
+  }
+ ],
+ "note": ""
+}

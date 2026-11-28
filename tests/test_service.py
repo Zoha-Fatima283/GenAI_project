@@ -7,15 +7,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from tests.gh_helpers import HEAD, fake_github, pr_routes
-from securespec.github_client import NotFound
 from securespec.pipeline import DerivationRun
-from securespec.schemas import (AsvsRequirement, DerivedRequirement, EvidenceSpan, ReqClass, Source, Verdict,
-                                VerificationResult)
+from securespec.schemas import AsvsRequirement, DerivedRequirement, EvidenceSpan, ReqClass, Source, Verdict, VerificationResult
 from securespec.service import db, jobs
 from securespec.service.api import create_app
 from securespec.service.jobs import Deps, InlineDispatcher, unavailable_verifier
 from securespec.service.settings import ServiceSettings
+from tests.gh_helpers import HEAD, fake_github, pr_routes
 
 CODE = "from fastapi import FastAPI\napp = FastAPI()\n\n@app.get('/x/{i}')\ndef x(i: int):\n    return i\n"
 DESC = "An endpoint that returns an invoice by its ID to the logged-in user"
@@ -38,17 +36,17 @@ def fake_derive(n_mandatory=2):
 
 def satisfied_verifier(r, ctx):
     return VerificationResult(asvs_id=r.requirement.asvs_id, verdict=Verdict.SATISFIED, source=Source.SEMANTIC_ONLY,
-                              evidence=[EvidenceSpan(file="snippet.py", start_line=5, end_line=6, quoted_code="return i")],
+                              evidence=[EvidenceSpan(file="snippet.py", start_line=4, end_line=4, quoted_code="@app.get('/x/{i}')")],
                               explanation="control found")
 
 
 class Harness:
-    def __init__(self, tmp_path, derive=None, verifier=None, key="", github=None, run_timeout_s=5.0, workers=3):
+    def __init__(self, tmp_path, derive=None, verifier=None, key="", github=None, run_timeout_s=5.0, workers=3, **settings_kw):
         # TEST_DATABASE_URL=postgresql+psycopg://... runs the same tests against PostgreSQL (tables are recreated per test)
         self.engine = db.make_engine(os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 't.db'}")
         db.Base.metadata.drop_all(self.engine)
         db.Base.metadata.create_all(self.engine)
-        self.settings = ServiceSettings(service_api_key=key, run_timeout_s=run_timeout_s, verify_workers=workers,
+        self.settings = ServiceSettings(service_api_key=key, run_timeout_s=run_timeout_s, verify_workers=workers, semgrep_enabled=False, **settings_kw,
                                         _env_file=None)
         self.sf = sessionmaker(self.engine, expire_on_commit=False)
         self.deps = Deps(session_factory=self.sf, settings=self.settings, derive=derive or fake_derive(),
@@ -442,3 +440,64 @@ def test_two_simultaneous_confirms_have_exactly_one_winner(tmp_path):
     assert sorted(codes) == [202, 409]
     assert len(calls) == 2                                    # the two Mandatory requirements, verified once
     assert h.events(run_id).count("confirmed") == 1 and h.events(run_id).count("verify_started") == 1
+
+
+def test_deeply_nested_code_is_a_422_not_a_server_error(tmp_path, monkeypatch):
+    """ast.parse raises RecursionError (not SyntaxError) on hostile nesting; which inputs do it depends on the
+    Python version, so the error is injected."""
+    import ast as ast_module
+
+    def boom(*a, **k):
+        raise RecursionError("maximum recursion depth exceeded during ast construction")
+    h = Harness(tmp_path)
+    monkeypatch.setattr(ast_module, "parse", boom)
+    r = h.post("/runs", {"feature_description": DESC, "code": "x = 1\n"})
+    assert r.status_code == 422, r.text
+    assert "not valid Python" in r.text or "too deeply nested" in r.text
+
+
+def test_snippet_line_limit_counts_lines_like_python(tmp_path):
+    h = Harness(tmp_path)
+    ok = "\n".join(f"x{i} = {i}" for i in range(200)) + "\n"               # exactly 200 lines
+    assert h.post("/runs", {"feature_description": DESC, "code": ok}).status_code == 202
+    too_long = ok + "y = 1\n"
+    assert h.post("/runs", {"feature_description": DESC, "code": too_long}).status_code == 422
+    one_line_with_form_feeds = "x = 1  # " + "\x0c" * 500 + "\n"             # splitlines() would see 501 "lines"
+    assert h.post("/runs", {"feature_description": DESC, "code": one_line_with_form_feeds}).status_code == 202
+
+
+def test_report_endpoint_json_and_markdown(tmp_path):
+    h = Harness(tmp_path)
+    run_id = h.create()
+    assert h.get(f"/runs/{run_id}/report").status_code == 409            # not finished: no report yet
+    assert h.post(f"/runs/{run_id}/confirm", {}).status_code == 202
+    body = h.get(f"/runs/{run_id}/report").json()
+    assert body["run_id"] == run_id and body["counts"]["verified"] == 2 and body["findings"]
+    md = h.http.get(f"/runs/{run_id}/report?format=markdown", headers=h.headers)
+    assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown")
+    assert "Ship It? security requirement report" in md.text
+    assert h.get("/runs/nope/report").status_code == 404
+    assert h.http.get(f"/runs/{run_id}/report?format=pdf", headers=h.headers).status_code == 422
+
+
+def test_report_requires_the_api_key(tmp_path):
+    h = Harness(tmp_path, key="secret")
+    run_id = h.create()
+    assert h.http.get(f"/runs/{run_id}/report").status_code == 401
+
+
+def test_job_layer_rejects_forged_evidence_even_from_a_buggy_verifier(tmp_path):
+    forged = lambda r, ctx: VerificationResult(
+        asvs_id=r.requirement.asvs_id, verdict=Verdict.SATISFIED, source=Source.SEMANTIC_ONLY,
+        evidence=[EvidenceSpan(file="snippet.py", start_line=6, end_line=6, quoted_code="    if user.owns(i): return i")])
+    _, v = run_with_verifier(tmp_path, forged)
+    assert all(r["verdict"] == "Insufficient Evidence" and any(f.startswith("downgraded:invalid_evidence") for f in r["flags"])
+               for r in v["results"])
+
+
+def test_job_layer_refuses_satisfied_when_code_was_not_analysed(tmp_path):
+    from securespec.context import ChangedFile, DictSource, build_context
+    from securespec.service import jobs
+    ctx = build_context(DictSource({"snippet.py": CODE, "notes.txt": "x"}), [ChangedFile(path="snippet.py"), ChangedFile(path="notes.txt")])
+    res = jobs.check_result(req(1), satisfied_verifier(req(1), ctx), ctx)
+    assert res.verdict == Verdict.INSUFFICIENT and "downgraded:unread_code_could_hold_the_control" in res.flags

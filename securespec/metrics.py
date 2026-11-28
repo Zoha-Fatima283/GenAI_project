@@ -1,20 +1,20 @@
 """Metrics for requirement derivation (Table 13). Pure functions, no API, no model."""
-from typing import Hashable, Iterable, List, Sequence, Set, Tuple
+from collections.abc import Hashable, Iterable, Sequence
 
 
-def recall_at_k(gold: Set[str], ranked: Sequence[str], k: int) -> float:
+def recall_at_k(gold: set[str], ranked: Sequence[str], k: int) -> float:
     """Share of gold requirements found in the top k of the ranked candidate list."""
     if not gold:
         raise ValueError("gold set is empty")
     return len(set(gold) & set(ranked[:k])) / len(gold)
 
 
-def set_counts(pred: Set[str], gold: Set[str]) -> Tuple[int, int, int]:
+def set_counts(pred: set[str], gold: set[str]) -> tuple[int, int, int]:
     """(true positives, false positives, false negatives)."""
     return len(pred & gold), len(pred - gold), len(gold - pred)
 
 
-def prf(tp: int, fp: int, fn: int) -> Tuple[float, float, float]:
+def prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
     """(precision, recall, F1); a zero denominator gives 0.0."""
     p = tp / (tp + fp) if tp + fp else 0.0
     r = tp / (tp + fn) if tp + fn else 0.0
@@ -22,15 +22,15 @@ def prf(tp: int, fp: int, fn: int) -> Tuple[float, float, float]:
     return p, r, f
 
 
-def item_f1(pred: Set[str], gold: Set[str]) -> float:
+def item_f1(pred: set[str], gold: set[str]) -> float:
     """F1 for one description; predicting nothing when nothing is expected is a perfect 1.0."""
     if not pred and not gold:
         return 1.0
     return prf(*set_counts(pred, gold))[2]
 
 
-def class_accuracy(pred_m: Set[str], pred_r: Set[str],
-                   gold_m: Set[str], gold_r: Set[str]) -> Tuple[int, int]:
+def class_accuracy(pred_m: set[str], pred_r: set[str],
+                   gold_m: set[str], gold_r: set[str]) -> tuple[int, int]:
     """Mandatory-vs-Recommended accuracy over requirements that are in the gold lists AND
     were predicted as Mandatory or Recommended. Returns (correct, total)."""
     correct = total = 0

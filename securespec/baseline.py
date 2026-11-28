@@ -2,7 +2,6 @@
 with no retrieval, no tag filter and no judge. Used only to show what retrieval adds; the IDs it
 returns are NOT trusted (some may not exist), which is the point of the comparison.
 """
-from typing import List, Optional
 
 from pydantic import BaseModel
 
@@ -18,12 +17,12 @@ SYSTEM = (
 
 
 class LlmOnlyOutput(BaseModel):
-    mandatory: List[str] = []
-    recommended: List[str] = []
+    mandatory: list[str] = []
+    recommended: list[str] = []
 
 
 def llm_only_requirements(description: str, target_level: int = 1,
-                          call: Optional[object] = None) -> LlmOnlyOutput:
+                          call: object | None = None) -> LlmOnlyOutput:
     prompt = (
         f"<feature_description>\n{description}\n</feature_description>\n\n"
         "List the OWASP ASVS 5.0.0 requirement IDs that apply to this feature, written exactly "
@@ -36,7 +35,7 @@ def llm_only_requirements(description: str, target_level: int = 1,
     return generate_structured(prompt, LlmOnlyOutput, SYSTEM, call=call)
 
 
-def ordered_ids(out: LlmOnlyOutput) -> List[str]:
+def ordered_ids(out: LlmOnlyOutput) -> list[str]:
     """Mandatory then recommended, whitespace stripped, duplicates removed, order kept."""
     seen, ranked = set(), []
     for i in out.mandatory + out.recommended:

@@ -1,0 +1,32 @@
+name: Deploy
+# Runs only after CI succeeded on main. Needs repository secrets: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_PATH.
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy over SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER_: ${{ secrets.DEPLOY_USER }}
+          DIR: ${{ secrets.DEPLOY_PATH }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          install -m 600 /dev/null key && printf '%s\n' "$KEY" > key
+          ssh -i key -o StrictHostKeyChecking=accept-new "$USER_@$HOST" \
+            "cd '$DIR' && git fetch --quiet origin && git checkout --quiet '$SHA' && \
+             docker compose -f docker-compose.yml -f compose.prod.yml up -d --build && \
+             docker compose -f docker-compose.yml -f compose.prod.yml exec -T api alembic upgrade head && \
+             curl -fsS --retry 10 --retry-delay 3 --retry-connrefused http://127.0.0.1:8000/ready"

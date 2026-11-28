@@ -21,7 +21,7 @@ Ship It? reads a feature description and the code (or GitHub pull request) that 
 | Zoha Fatima | 23I-0823 | Verification (Semgrep, agent, evidence, verdicts) |
 | Fatima Tuz Zahra | 23I-3084 | Back end, GitHub App, context retrieval, deployment |
 
-## Current status (Assignment 3)
+## Current status
 
 Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in every pull request that changes a status.
 
@@ -41,68 +41,66 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | End-to-end derivation pipeline and developer review (F3) | ✅ | `securespec/pipeline.py`, `review.py` |
 | Derivation evaluation: metrics, gold-set runner, labeller agreement | 🚧 | `securespec/metrics.py`, `scripts/eval_derivation.py`, `scripts/label_agreement.py` |
 | Derivation alternatives comparison (Table 10) | 🚧 | `securespec/baseline.py`, `scripts/eval_ablation.py` |
-| Repository context retriever (F2) | 🚧 | `securespec/context/` |
-| Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
-| Report with suggested fixes (F5) | ⬜ | |
-| FastAPI service, GitHub App, Celery, Docker deployment (F1, F6) | 🚧 | `securespec/github_client`, `securespec/service/` |
+| Repository context retriever (F2) | ✅ | `securespec/context/` (offline-tested; real GitHub PR not yet run) |
+| Semgrep runner + 19 original ASVS-mapped rules with fixtures (F4) | ✅ | `securespec/verify/semgrep_runner.py`, `verify/rules/` |
+| Evidence validator, Table 8 verdict rules, job-layer invariants (F4) | ✅ | `securespec/verify/evidence.py`, `decide.py`, `invariants.py` |
+| Verification agent, independent verifier, run budget (F4) | ✅ | `securespec/verify/agent.py`, `engine.py`, `budget.py`. Offline tests use a scripted model. Live: 4 dev items (4/4 correct, 0 false assurance) and 2 end-to-end UI runs. **This is a smoke test, not a measured accuracy.** |
+| Report with suggested fixes (F5) | ✅ | `securespec/report.py`, `GET /runs/{id}/report` |
+| FastAPI service, Celery worker, PostgreSQL (F1) | ✅ | `securespec/service/`: runs under `docker compose` with PostgreSQL; derive, confirm, verify and report work end to end. Offline tests use SQLite. |
+| Alembic migrations | 🚧 | `migrations/`: written and tested on SQLite; `alembic upgrade head` on PostgreSQL not yet run (compose creates tables with `create_all`) |
+| GitHub: PR reading, comment-only review, webhook (F6) | 🚧 | `securespec/github_client/`, `service/`: tested against a fake GitHub; no real PR yet |
+| Streamlit interface, dashboard, feedback buttons (F7) | ✅ | `securespec/ui/`: `AppTest` tests, and the analyse, confirm and report pages used in Docker. Dashboard and feedback buttons not yet checked by hand in Docker. |
+| Hardening: size/rate limits, redaction, JSON logs, cost caps, production checks | ✅ | `securespec/service/hardening.py` |
+| CI, CD, production compose + TLS proxy | 🚧 | CI ✅ passing on GitHub (lint, Semgrep rule tests, 541 tests, migrations check, Docker image builds, dependency audit). CD, `compose.prod.yml` and the TLS proxy: written, never executed |
+| Windows support: environment check, Semgrep on native Windows | ✅ | `scripts/check_env.py`, `scripts/dev.ps1`; the full test suite passes on Windows with a real Semgrep |
+| Verification benchmark: 20 dev items, B1, B2, metrics, eval script | 🚧 | `benchmark/verification/dev/`, `securespec/verify/bench.py`, `scripts/eval_verification.py`; Live run on 4 items only. **Full dev run, the 60-item test split and the second labeller are still missing.** |
 
 ## Repository layout
 
 ```
 securespec/                Python package
-  config.py                Settings loaded from .env (model name is configuration)
+  config.py                Settings loaded from .env (model names are configuration)
   schemas.py               Verdict and requirement schemas (change only by team agreement)
-  taxonomy.py              Fixed capability taxonomy and tag validation
-  limits.py                PR size limits and file prioritisation
+  taxonomy.py, limits.py   Capability taxonomy; PR size limits and file prioritisation
   llm.py                   Structured LLM calls: JSON schema, validation, retry, safe errors
   capabilities.py          Feature description -> capability tags
   asvs_index.py            Load and filter the ASVS knowledge base
-  retrieval.py             Hybrid retrieval (BM25 + dense embeddings + reciprocal rank fusion)
-  derive.py                derive_candidates(): description -> candidate ASVS requirements
-  rerank.py                Cross-encoder reranker over hybrid retrieval hits
-  judge.py                 Applicability judge (LLM proposes, code validates quoted phrase)
-  classify.py              Deterministic Mandatory/Recommended/Not applicable classifier
-  pipeline.py              derive_requirements(): description -> classified requirements
+  retrieval.py, rerank.py  Hybrid retrieval (BM25 + dense + RRF) and the cross-encoder reranker
+  derive.py, judge.py      Candidate retrieval; applicability judge (LLM proposes, code validates)
+  classify.py, pipeline.py Mandatory/Recommended/Not applicable; derive_requirements()
   review.py                Developer promote/demote/remove/confirm with an edit log
-  metrics.py               Recall@k, precision/recall/F1, Cohen's kappa, citation correctness
-  baseline.py              LLM-only baseline (no retrieval) for the comparison
+  metrics.py, baseline.py  Metrics (Recall@k, F1, kappa); LLM-only baseline
+  textlines.py             Line counting that matches Python and GitHub
+  report.py                Report model, suggested fixes, safe Markdown
+  context/                 Repository context retriever (F2): files, routes, blockers for unread code
+  github_client/           GitHub App: PR reading, comment-only review, webhook signature check
+  verify/                  Verification (F4): Semgrep runner + 19 rules, evidence validator,
+                           Table 8 decision rules, agent, verifier, run budget, benchmark code
+  service/                 FastAPI app, Celery worker, jobs, database, hardening, environment check
+  ui/                      Streamlit interface, dashboard theme, API client
 
 scripts/
-  import_asvs.py           Convert the official ASVS CSV/JSON to data/asvs_v5.jsonl
-  tag_asvs.py              LLM-proposed capability tags for ASVS requirements
-  search_asvs.py           Keyword search over ASVS (helps when writing gold sets)
-  show_asvs.py             Display ASVS requirement details by ID
-  eval_retrieval.py        Recall@k for the retrieval variants
-  check_gemini.py          Preflight check for the API key and model
-  smoke_llm.py             One live structured call
-  smoke_judge.py           Live check of the applicability judge
-  run_derivation.py        Live end-to-end derivation from a description
-  eval_derivation.py       Evaluate derivation on the gold set (Table 13)
-  eval_ablation.py         Compare derivation approaches (Table 10)
-  label_agreement.py       Cohen's kappa between two labellers, list of disagreements
+  import_asvs.py, tag_asvs.py, validate_tagged_asvs.py   Build and tag the ASVS data
+  search_asvs.py, show_asvs.py                          Look up ASVS requirements
+  eval_retrieval.py, eval_derivation.py, eval_ablation.py, label_agreement.py   Derivation evaluation
+  eval_verification.py     Verification evaluation (systems S, B1, B2; --pause, --full-flags)
+  freeze_benchmark.py      Freeze the verification test split (once, after labels are final)
+  check_gemini.py          Which models can this key really use? (one tiny request each)
+  check_env.py             Check the configuration without printing any secret
+  smoke_*.py, run_derivation.py   Small live checks
+  dev.ps1                  Windows helper for setup and tests
 
-tests/                     pytest suite, one module per component (offline, no API key)
-  test_classify.py
-  test_judge.py
-data/                      Generated ASVS files and the embedding cache (see .gitignore)
-
-benchmark/
-  dev/
-    descriptions.json      Development queries and gold ASVS labels (17 items)
-    capability_cache.json  Cached capability extraction results
-  test/                    Frozen test set (60 items, do not touch before evaluation)
-  derivation/
-    README.md              Gold set format and labelling procedure
-    descriptions.json      50-description gold set (to be added)
-docs/
-  results_retrieval.md     Recall@10 and Recall@20 results on the dev set
-
-docker-compose.yml         PostgreSQL + pgvector and Redis for later components
+tests/                     pytest suite, offline, no API key needed
+benchmark/                 Derivation dev set; verification dev items (20) and the frozen test split
+docs/                      Results, runbook, verification doc, AI card, component notes
+migrations/, alembic.ini   Alembic database migrations
+Dockerfile, Dockerfile.ui, docker-compose.yml, compose.prod.yml, deploy/   Containers and production proxy
+.github/                   CI, CD, Dependabot, templates
 ```
 
 ## Setup
 
-Requirements: Python 3.11+, Git, a Gemini API key from [Google AI Studio](https://aistudio.google.com/). Docker is only needed for the database and Redis, which later components use.
+Requirements: Python 3.14 (the Docker images and CI use 3.14), Git, Docker Desktop (for the full app), and a Gemini API key from [Google AI Studio](https://aistudio.google.com/). Use a personal Google account: university or organisation accounts often have the Gemini API disabled (403 PERMISSION_DENIED).
 
 ```bash
 git clone <repo-url>
@@ -120,12 +118,15 @@ Edit `.env` and set your own key:
 
 ```
 GEMINI_API_KEY=<your key>
-LLM_MODEL=gemini-3.8-flash
+LLM_MODEL=gemini-3.5-flash-lite
+VERIFY_MODEL=gemini-3.8-flash          # the investigating agent
+VERIFIER_MODEL=gemini-3.1-flash-lite   # the independent second pass
+LLM_TIMEOUT_S=45
 ```
 
 **Never commit `.env` or put a key in source code.** It is listed in `.gitignore`. If a key is ever exposed, revoke it in AI Studio and create a new one; removing it from the latest commit is not enough because git history keeps it.
 
-Model names change over time. Run `python -m scripts.check_gemini` to list the models your key can use, then set `LLM_MODEL` accordingly.
+Model names, speed and access change over time. Run `python -m scripts.check_gemini`: it lists the models and sends one tiny request to each configured model, printing `ok` or the HTTP code and how long it took. Pick fast models that say `ok`. A 429 means the rate limit, a 503 or 504 means Google is busy.
 
 ### Prepare the ASVS data
 
@@ -151,6 +152,18 @@ python -m scripts.run_derivation "<description>" --level 1     # live: full deri
 python -m scripts.eval_derivation --errors --write docs/results_derivation.md
 python -m scripts.eval_ablation --write docs/results_ablation.md
 python -m scripts.label_agreement benchmark/derivation/labels_a.json benchmark/derivation/labels_b.json
+python -m scripts.check_env                                    # configuration check, never prints values
+python -m scripts.eval_verification --split dev --system B1    # free baseline, Semgrep only
+python -m scripts.eval_verification --split dev --system S --limit 4 --pause 10   # live, costs money
+```
+
+Run the whole application (PostgreSQL, Redis, API, worker, UI):
+
+```bash
+copy .env.example .env     # then set GEMINI_API_KEY in .env
+docker compose up --build  # UI at http://127.0.0.1:8501, API at http://127.0.0.1:8000/ready
+```
+
 From Python:
 
 ```python
@@ -205,14 +218,15 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 
 ## Known gaps and handoff notes
 
-- The dev set has 17 items; the proposal plans 20.
+- The derivation dev set has 17 items; the proposal plans 20.
 - Gold sets so far were labelled by one person. The proposal's procedure (two independent labellers, a third to resolve, Cohen's kappa reported) still has to be applied to the 50-description set.
-- The cross-encoder reranker from the proposal (Figure 3) is not implemented yet.
 - **Interface for the next component:** `derive_candidates(description)` returns a `CandidateSet` (capabilities, rejected tags, filter flags and the ranked candidates with scores). The applicability judge and the Mandatory/Recommended classifier take that as input.
 - **Interface for the next component:** `derive_requirements(description, target_level)` returns a
   `DerivationRun` (classified requirements, capabilities, warnings, edit log). After developer review,
   `review.confirmed_requirements(run)` gives the list the verification step should check.
 - The derivation gold set (50 descriptions) is not labelled yet, so derivation results are pending.
+- The model sometimes attributes one flaw to a neighbouring requirement. Example from a live run: `os.system` with user input was also reported under ASVS 1.3.2 (`eval`/dynamic code), on the model's judgement alone, in addition to the correct command-injection finding. Use the feedback buttons and count such cases in the error analysis.
+- Google API limits: a free or low-tier key hits 429 quickly. A rate-limited evaluation run is marked with a warning in its report and must not be used for numbers.
 
 ## Team workflow
 
@@ -230,9 +244,23 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 - Code sent to a hosted model leaves the user's machine. The product shows a notice, sends only the files it needs, and keeps findings and short evidence snippets, not full source code.
 - API errors are reported with status codes only; keys are never written to logs.
 
-## Roadmap
+## What is done and what is not (honest list)
 
-Remaining Assignment 3 work: applicability judge and classifier, repository context retriever, Semgrep and verification agent, evidence validator and verdict rules, report, GitHub integration, first deployment, baselines B1 and B2. Assignment 4: dashboard, ablations, model and prompt comparisons, hardening, CI/CD, public deployment.
+**Done and checked**
+- All planned components (S0 to S7) exist in code. 538 offline tests pass; on Windows and in Docker the full test suite passed with a real Semgrep (native Semgrep 1.187 works).
+- Live Gemini: 4 verification dev items were all correct with 0 false assurance (one run). In the UI, a safe example gave 3 Satisfied and a vulnerable example gave 3 Violated, with the vulnerable code line quoted.
+- `docker compose up --build` works: PostgreSQL, Redis, API, worker and UI start, and derive, confirm, verify and report work end to end.
+
+**Not done, or not verified**
+- **No accuracy figure yet.** 4 items is a smoke test. The full dev run (S, B1, B2, three runs each) has not been completed, because of API rate limits.
+- The 60-item frozen test split, exploit tests and two-labeller agreement (kappa) are not created; the 20 dev items were written and labelled by one person. The derivation gold set (50 descriptions) is not labelled either.
+- A real GitHub pull request and a real GitHub App have not been exercised. `alembic upgrade head` on PostgreSQL, CI on GitHub, and the production deployment (VM, domain, TLS) have not been run.
+- The price figures in `securespec/verify/budget.py` are estimates; the cost numbers in results are not billing figures.
+- Out of scope so far: X1-X3, local-model comparison, peer usability test, demo paper, pitch.
+
+## Running and operating
+
+See `docs/runbook.md` (start, deploy, secrets, incidents), `docs/verification.md` (how a verdict is decided) and `docs/ai_card.md` (model card and limits).
 
 ## Licence and attribution
 
