@@ -1,0 +1,22 @@
+{
+ "id": "eval_safe",
+ "split": "dev",
+ "pair": "eval",
+ "kind": "complete",
+ "feature_description": "An endpoint that evaluates an arithmetic expression sent by the user",
+ "files": {
+  "app/main.py": "import ast\nimport operator\nfrom fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\nOPS = {ast.Add: operator.add, ast.Sub: operator.sub}\n\n\ndef _ev(n):\n    if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):\n        return n.value\n    if isinstance(n, ast.BinOp) and type(n.op) in OPS:\n        return OPS[type(n.op)](_ev(n.left), _ev(n.right))\n    raise HTTPException(422)\n\n\n@app.get(\"/calc\")\ndef calc(expr: str, user=Depends(get_user)):\n    return {\"result\": _ev(ast.parse(expr, mode=\"eval\").body)}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.3.2",
+   "truth": "Satisfied",
+   "why": "restricted AST evaluator, no eval/exec"
+  }
+ ],
+ "note": ""
+}

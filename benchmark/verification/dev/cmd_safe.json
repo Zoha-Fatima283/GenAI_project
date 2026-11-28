@@ -1,0 +1,22 @@
+{
+ "id": "cmd_safe",
+ "split": "dev",
+ "pair": "cmd",
+ "kind": "complete",
+ "feature_description": "An endpoint that pings a host name given by the user to check connectivity",
+ "files": {
+  "app/main.py": "import re\nimport subprocess\nfrom fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.get(\"/ping\")\ndef ping(host: str, user=Depends(get_user)):\n    if not re.fullmatch(r\"[A-Za-z0-9.-]{1,253}\", host):\n        raise HTTPException(422)\n    return {\"rc\": subprocess.run([\"ping\", \"-c\", \"1\", host], check=False).returncode}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.5",
+   "truth": "Satisfied",
+   "why": "argument list, no shell, allow-list validation"
+  }
+ ],
+ "note": ""
+}

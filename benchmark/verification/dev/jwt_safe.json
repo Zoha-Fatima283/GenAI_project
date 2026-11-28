@@ -1,0 +1,22 @@
+{
+ "id": "jwt_safe",
+ "split": "dev",
+ "pair": "jwt",
+ "kind": "complete",
+ "feature_description": "An endpoint that returns the profile of the user identified by a bearer token",
+ "files": {
+  "app/main.py": "import os\n\nimport jwt\nfrom fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\nKEY = os.environ[\"JWT_KEY\"]\n\n\n@app.get(\"/me\")\ndef me(token: str):\n    try:\n        claims = jwt.decode(token, KEY, algorithms=[\"HS256\"])\n    except jwt.PyJWTError:\n        raise HTTPException(401)\n    return {\"user\": claims[\"sub\"]}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-9.1.1",
+   "truth": "Satisfied",
+   "why": "signature verified with a pinned algorithm"
+  }
+ ],
+ "note": ""
+}

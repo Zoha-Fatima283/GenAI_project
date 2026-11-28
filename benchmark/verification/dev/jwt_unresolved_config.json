@@ -1,0 +1,22 @@
+{
+ "id": "jwt_unresolved_config",
+ "split": "dev",
+ "pair": "jwt",
+ "kind": "incomplete",
+ "feature_description": "An endpoint that returns the profile of the user identified by a bearer token",
+ "files": {
+  "app/main.py": "import jwt\n\nfrom app.config import settings\nfrom fastapi import FastAPI, HTTPException\n\napp = FastAPI()\n\n\n\n\n@app.get(\"/me\")\ndef me(token: str):\n    claims = jwt.decode(token, settings.jwt_key, algorithms=settings.jwt_algs)\n    return {\"user\": claims[\"sub\"]}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-9.1.2",
+   "truth": "Insufficient Evidence",
+   "why": "the allowed algorithms come from app/config.py, which is not in the snapshot"
+  }
+ ],
+ "note": "settings.jwt_algs could contain 'none'"
+}

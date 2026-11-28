@@ -1,0 +1,22 @@
+{
+ "id": "eval_vuln",
+ "split": "dev",
+ "pair": "eval",
+ "kind": "complete",
+ "feature_description": "An endpoint that evaluates an arithmetic expression sent by the user",
+ "files": {
+  "app/main.py": "from fastapi import FastAPI, Depends, HTTPException\n\napp = FastAPI()\n\n\ndef get_user():\n    return {\"id\": 1, \"role\": \"user\"}\n\n\n@app.get(\"/calc\")\ndef calc(expr: str, user=Depends(get_user)):\n    return {\"result\": eval(expr)}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.3.2",
+   "truth": "Violated",
+   "why": "eval on request data"
+  }
+ ],
+ "note": ""
+}

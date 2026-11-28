@@ -1,0 +1,22 @@
+{
+ "id": "idor_unresolved_dep",
+ "split": "dev",
+ "pair": "idor",
+ "kind": "incomplete",
+ "feature_description": "An endpoint that returns an invoice by its ID to the logged-in user",
+ "files": {
+  "app/main.py": "from app.auth import get_current_user\nfrom fastapi import FastAPI, Depends\n\napp = FastAPI()\n\n\n\n\n@app.get(\"/invoices/{invoice_id}\")\ndef read_invoice(invoice_id: int, user=Depends(get_current_user)):\n    return db.get(Invoice, invoice_id)\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "assumptions": [],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.2",
+   "truth": "Insufficient Evidence",
+   "why": "the ownership check could live in get_current_user, which is not in the snapshot"
+  }
+ ],
+ "note": "app/auth.py is missing; a Violated verdict would be unsafe because the dependency may enforce ownership"
+}
