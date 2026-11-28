@@ -162,7 +162,9 @@ def test_unparseable_depends_target_is_unresolved():
              "app/main.py": ("from fastapi import FastAPI, Depends\nfrom app.auth import user\napp = FastAPI()\n"
                              "@app.get('/')\ndef f(u=Depends(user)): ...\n")}
     ctx = build_context(DictSource(files), [ChangedFile(path="app/main.py")])
-    assert [u.name for u in ctx.bundle.unresolved] == ["user"] and "could not be parsed" in ctx.bundle.unresolved[0].reason
+    by_name = {u.name: u for u in ctx.bundle.unresolved}
+    assert set(by_name) == {"user", "app/auth.py"}                      # the Depends target, and the broken file itself
+    assert "could not be parsed" in by_name["user"].reason and by_name["app/auth.py"].kind == "unparsed_file"
 
 
 def test_non_python_changed_files_are_never_read():
@@ -186,7 +188,7 @@ from securespec.limits import MAX_BYTES  # noqa: E402
 def test_changed_files_and_context_share_one_80kb_total():
     b = build_context(LocalDirSource(FIXTURE), [ChangedFile(path="app/routers/invoices.py")]).bundle
     assert b.byte_limit == MAX_BYTES == 80 * 1024
-    assert b.changed_bytes == len((FIXTURE / "app/routers/invoices.py").read_bytes())
+    assert b.changed_bytes == len((FIXTURE / "app/routers/invoices.py").read_text(encoding="utf-8").encode())   # LF-normalised, as on Linux/CI
     assert b.context_bytes > 0 and b.changed_bytes + b.context_bytes <= MAX_BYTES
 
 
@@ -318,3 +320,57 @@ def test_every_unresolved_entry_affects_at_least_one_route_in_the_fixture_and_sn
     for files, changed in [(_SSO, "main.py")]:
         for u in build_context(DictSource(files), [ChangedFile(path=changed)]).bundle.unresolved:
             assert u.affects_routes
+
+
+# ---- repository code the retriever could not read must be a machine-readable blocker, not only a note ----
+def _routes_repo(extra):
+    files = {
+        "app/routes.py": ("from fastapi import APIRouter\nrouter = APIRouter()\n@router.get('/invoices/{invoice_id}')\n"
+                          "def get_invoice(invoice_id: int):\n    return {'id': invoice_id}\n"),
+        "app/main.py": "from fastapi import FastAPI\nfrom app.routes import router\napp = FastAPI()\napp.include_router(router)\n",
+    }
+    files.update(extra)
+    return files
+
+
+def test_unparseable_repository_file_is_an_unresolved_blocker_for_every_route():
+    ctx = build_context(DictSource(_routes_repo({"app/auth_middleware.py": "class A:\n    pass\ndef broken(:\n"})),
+                        [ChangedFile(path="app/routes.py")])
+    entries = [u for u in ctx.bundle.unresolved if u.kind == "unparsed_file"]
+    assert [u.file for u in entries] == ["app/auth_middleware.py"]
+    assert entries[0].affects_routes == ["app/routes.py::get_invoice"]
+    assert "app/auth_middleware.py" in ctx.missing_context()[0]
+
+
+def test_repository_files_beyond_the_index_limits_are_blockers(monkeypatch):
+    from securespec.context import repo_index
+    monkeypatch.setattr(repo_index, "MAX_INDEX_FILES", 2)
+    extra = {f"app/extra{i}.py": "x = 1\n" for i in range(5)}
+    ctx = build_context(DictSource(_routes_repo(extra)), [ChangedFile(path="app/routes.py")])
+    kinds = [u.kind for u in ctx.bundle.unresolved]
+    assert "not_indexed" in kinds
+    assert all(u.affects_routes == ["app/routes.py::get_invoice"] for u in ctx.bundle.unresolved if u.kind == "not_indexed")
+
+
+def test_oversized_repository_file_is_a_blocker(monkeypatch):
+    from securespec.context import repo_index
+    monkeypatch.setattr(repo_index, "MAX_INDEX_FILE_BYTES", 50)
+    big = {"app/big.py": "x = 1\n" + "# padding\n" * 20}
+    ctx = build_context(DictSource(_routes_repo(big)), [ChangedFile(path="app/routes.py")])
+    assert any(u.kind == "not_indexed" and u.file == "app/big.py" for u in ctx.bundle.unresolved)
+
+
+def test_clean_repository_has_no_global_blockers():
+    ctx = build_context(DictSource(_routes_repo({})), [ChangedFile(path="app/routes.py")])
+    assert not [u for u in ctx.bundle.unresolved if u.kind in ("unparsed_file", "not_indexed")]
+
+
+def test_name_imported_from_a_missing_repository_module_is_unresolved():
+    """settings.jwt_algs decides the control but app/config.py is not in the snapshot: it must block a Satisfied."""
+    from securespec.context import ChangedFile, DictSource, build_context
+    code = ("import jwt\nfrom fastapi import FastAPI\nfrom app.config import settings\napp = FastAPI()\n\n\n"
+            "@app.get('/me')\ndef me(t: str):\n    return jwt.decode(t, settings.key, algorithms=settings.algs)\n")
+    ctx = build_context(DictSource({"app/main.py": code, "app/__init__.py": ""}), [ChangedFile(path="app/main.py")])
+    names = {u.name: u for u in ctx.bundle.unresolved}
+    assert "settings" in names and names["settings"].kind == "missing_module"
+    assert "app/main.py::me" in names["settings"].affects_routes

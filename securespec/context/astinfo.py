@@ -3,7 +3,6 @@ Depends() usages and calls. Pure functions over source text; nothing here touche
 import ast
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set, Tuple
 
 from securespec.context.models import DependencyRef, ParamInfo, RouteInfo
 
@@ -19,7 +18,7 @@ _IDENT = re.compile(r"[A-Za-z_][\w.]*")
 @dataclass
 class ImportRef:
     module: str                 # "app.deps"; "" for 'from . import x'
-    name: Optional[str]         # imported name for 'from' imports, None for 'import x'
+    name: str | None         # imported name for 'from' imports, None for 'import x'
     level: int                  # leading dots of a relative import
     line: int
 
@@ -30,15 +29,15 @@ class DefInfo:
     kind: str                   # function | class | variable
     start: int                  # includes decorators
     end: int
-    bases: List[str] = field(default_factory=list)
+    bases: list[str] = field(default_factory=list)
 
 
 @dataclass
 class RouterDecl:
     var: str
     kind: str                   # APIRouter | FastAPI
-    deps: List[DependencyRef]
-    prefix: Optional[str]
+    deps: list[DependencyRef]
+    prefix: str | None
     line: int
     end_line: int
 
@@ -47,8 +46,8 @@ class RouterDecl:
 class IncludeDecl:
     target: str                 # variable the router is included into
     router_expr: str            # "invoices.router" / "items_router"
-    deps: List[DependencyRef]
-    prefix: Optional[str]
+    deps: list[DependencyRef]
+    prefix: str | None
     line: int
     end_line: int
 
@@ -75,26 +74,26 @@ class FuncFacts:
     start: int
     end: int
     is_async: bool
-    params: List[ParamInfo]
-    deps: List[DependencyRef]               # Depends() written directly on the parameters
-    alias_params: List[Tuple[str, str]]     # (param, annotation name) - may be an Annotated alias
-    calls: List[str]
-    names_used: Set[str]
+    params: list[ParamInfo]
+    deps: list[DependencyRef]               # Depends() written directly on the parameters
+    alias_params: list[tuple[str, str]]     # (param, annotation name) - may be an Annotated alias
+    calls: list[str]
+    names_used: set[str]
 
 
 @dataclass
 class ModuleInfo:
     path: str
-    error: Optional[str] = None
-    imports: Dict[str, ImportRef] = field(default_factory=dict)
-    defs: Dict[str, DefInfo] = field(default_factory=dict)
-    funcs: Dict[str, FuncFacts] = field(default_factory=dict)
-    routers: Dict[str, RouterDecl] = field(default_factory=dict)
-    includes: List[IncludeDecl] = field(default_factory=list)
-    middleware: List[MiddlewareDecl] = field(default_factory=list)
-    aliases: Dict[str, List[DependencyRef]] = field(default_factory=dict)
-    routes: List[RouteInfo] = field(default_factory=list)
-    callsites: List[CallSite] = field(default_factory=list)
+    error: str | None = None
+    imports: dict[str, ImportRef] = field(default_factory=dict)
+    defs: dict[str, DefInfo] = field(default_factory=dict)
+    funcs: dict[str, FuncFacts] = field(default_factory=dict)
+    routers: dict[str, RouterDecl] = field(default_factory=dict)
+    includes: list[IncludeDecl] = field(default_factory=list)
+    middleware: list[MiddlewareDecl] = field(default_factory=list)
+    aliases: dict[str, list[DependencyRef]] = field(default_factory=dict)
+    routes: list[RouteInfo] = field(default_factory=list)
+    callsites: list[CallSite] = field(default_factory=list)
 
 
 # ---------------------------------------------------------------- small helpers
@@ -105,9 +104,9 @@ def _src(node) -> str:
         return "<unparseable>"
 
 
-def dotted(node) -> Optional[str]:
+def dotted(node) -> str | None:
     """'a.b.c' for a Name/Attribute chain, else None."""
-    parts: List[str] = []
+    parts: list[str] = []
     while isinstance(node, ast.Attribute):
         parts.append(node.attr)
         node = node.value
@@ -124,11 +123,11 @@ def _kw(call: ast.Call, name: str):
     return None
 
 
-def _const_str(node) -> Optional[str]:
+def _const_str(node) -> str | None:
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
 
-def _const_strs(node) -> List[str]:
+def _const_strs(node) -> list[str]:
     if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
         return [e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)]
     return []
@@ -144,7 +143,7 @@ def _start(node) -> int:
 
 
 # ---------------------------------------------------------------- Depends()
-def _dep_from_call(node, where: str, file: str, annotation: Optional[str] = None) -> Optional[DependencyRef]:
+def _dep_from_call(node, where: str, file: str, annotation: str | None = None) -> DependencyRef | None:
     if not isinstance(node, ast.Call):
         return None
     fname = dotted(node.func)
@@ -166,7 +165,7 @@ def _dep_from_call(node, where: str, file: str, annotation: Optional[str] = None
     return DependencyRef(symbol=None, form="dynamic", **common)
 
 
-def _deps_from_annotated(ann, where: str, file: str) -> List[DependencyRef]:
+def _deps_from_annotated(ann, where: str, file: str) -> list[DependencyRef]:
     if isinstance(ann, ast.Subscript) and (dotted(ann.value) or "").split(".")[-1] == "Annotated":
         elts = ann.slice.elts if isinstance(ann.slice, ast.Tuple) else [ann.slice]
         if len(elts) < 2:
@@ -176,7 +175,7 @@ def _deps_from_annotated(ann, where: str, file: str) -> List[DependencyRef]:
     return []
 
 
-def _deps_from_list(node, where: str, file: str) -> List[DependencyRef]:
+def _deps_from_list(node, where: str, file: str) -> list[DependencyRef]:
     if isinstance(node, (ast.List, ast.Tuple)):
         return [d for e in node.elts if (d := _dep_from_call(e, where, file))]
     return []
@@ -269,9 +268,9 @@ def _func_facts(node, qualname: str, info: ModuleInfo) -> FuncFacts:
     pos = a.posonlyargs + a.args
     defaults = [None] * (len(pos) - len(a.defaults)) + list(a.defaults)
     pairs = list(zip(pos, defaults)) + list(zip(a.kwonlyargs, a.kw_defaults))
-    params: List[ParamInfo] = []
-    deps: List[DependencyRef] = []
-    alias_params: List[Tuple[str, str]] = []
+    params: list[ParamInfo] = []
+    deps: list[DependencyRef] = []
+    alias_params: list[tuple[str, str]] = []
     for arg, default in pairs:
         ann = _src(arg.annotation) if arg.annotation is not None else None
         params.append(ParamInfo(name=arg.arg, annotation=ann,
@@ -284,8 +283,8 @@ def _func_facts(node, qualname: str, info: ModuleInfo) -> FuncFacts:
             name = dotted(arg.annotation)
             if name:
                 alias_params.append((arg.arg, name))
-    calls: List[str] = []
-    names: Set[str] = set()
+    calls: list[str] = []
+    names: set[str] = set()
     for stmt in node.body:
         for n in ast.walk(stmt):
             if isinstance(n, ast.Call):
@@ -305,12 +304,12 @@ def _func_facts(node, qualname: str, info: ModuleInfo) -> FuncFacts:
                      params, deps, alias_params, calls, names)
 
 
-def _route_from_decorators(node, facts: FuncFacts, info: ModuleInfo) -> Optional[RouteInfo]:
-    methods: List[str] = []
-    path: Optional[str] = None
-    router: Optional[str] = None
-    deco_deps: List[DependencyRef] = []
-    response_model: Optional[str] = None
+def _route_from_decorators(node, facts: FuncFacts, info: ModuleInfo) -> RouteInfo | None:
+    methods: list[str] = []
+    path: str | None = None
+    router: str | None = None
+    deco_deps: list[DependencyRef] = []
+    response_model: str | None = None
     found = False
     for deco in node.decorator_list:
         if not (isinstance(deco, ast.Call) and isinstance(deco.func, ast.Attribute)):

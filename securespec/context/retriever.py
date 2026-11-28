@@ -8,15 +8,24 @@
    adding the relevant code slices under a separate context budget.
 4. Record everything that could not be read (Unresolved) and everything searched.
 """
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Set, Tuple
 
-from securespec.context.models import (ChangedFile, ContextBundle, ContextItem, DependencyRef, FileRead,
-                                       NotAnalysed, SearchRecord, Unresolved)
+from securespec.context.models import (
+    ChangedFile,
+    ContextBundle,
+    ContextItem,
+    DependencyRef,
+    FileRead,
+    NotAnalysed,
+    SearchRecord,
+    Unresolved,
+)
 from securespec.context.repo_index import RepoIndex
 from securespec.context.sources import FileSource, PathError, norm_path
 from securespec.context.tools import RepoContext
 from securespec.limits import MAX_BYTES, select_files
+from securespec.textlines import count_lines, split_lines
 
 
 @dataclass(frozen=True)
@@ -26,7 +35,7 @@ class ContextBudget:
     this context, so the limit also bounds cost."""
     max_depth: int = 2
     max_total_bytes: int = MAX_BYTES                 # changed files + context
-    max_context_bytes: Optional[int] = None          # optional extra cap on context alone (tuning, tests)
+    max_context_bytes: int | None = None          # optional extra cap on context alone (tuning, tests)
     max_context_files: int = 15
     max_item_bytes: int = 12 * 1024
 
@@ -39,7 +48,7 @@ class _Ref:
     kind: str            # dependency | middleware | helper | model
     origin: str
     depth: int
-    owner: Tuple[str, str] = ("", "")   # (file, function) that refers to it
+    owner: tuple[str, str] = ("", "")   # (file, function) that refers to it
 
     @property
     def by(self) -> str:
@@ -52,21 +61,21 @@ _RANK = {"dependency": 0, "middleware": 1, "helper": 2, "model": 3}
 class _Expander:
     def __init__(self, index: RepoIndex, analysed: Sequence[str], budget: ContextBudget, cap: int):
         self.index, self.analysed, self.budget, self.cap = index, set(analysed), budget, cap
-        self.items: Dict[Tuple[str, str], ContextItem] = {}
-        self.visited: Set[Tuple[str, str]] = set()
-        self.unresolved: List[Unresolved] = []
-        self._owners: List[Set[Tuple[str, str]]] = []      # referrers of each unresolved entry
-        self.edges: Dict[Tuple[str, str], Set[Tuple[str, str]]] = {}   # referrer -> symbols it leads to
-        self.log: List[SearchRecord] = []
+        self.items: dict[tuple[str, str], ContextItem] = {}
+        self.visited: set[tuple[str, str]] = set()
+        self.unresolved: list[Unresolved] = []
+        self._owners: list[set[tuple[str, str]]] = []      # referrers of each unresolved entry
+        self.edges: dict[tuple[str, str], set[tuple[str, str]]] = {}   # referrer -> symbols it leads to
+        self.log: list[SearchRecord] = []
         self.bytes = 0
         self.truncated = False
-        self._ctx_files: Set[str] = set()
-        self._seen_unres: Dict[tuple, int] = {}
-        self._seen_log: Set[tuple] = set()
+        self._ctx_files: set[str] = set()
+        self._seen_unres: dict[tuple, int] = {}
+        self._seen_log: set[tuple] = set()
 
     # -------------------------------------------------- bookkeeping
     def unres(self, name: str, file: str, line: int, reason: str, kind: str,
-              owner: Tuple[str, str] = ("", "")) -> None:
+              owner: tuple[str, str] = ("", "")) -> None:
         key = (name, file, reason)
         if key not in self._seen_unres:
             self._seen_unres[key] = len(self.unresolved)
@@ -98,7 +107,7 @@ class _Expander:
                                          outcome=outcome))
 
     def _size(self, file: str, start: int, end: int) -> int:
-        lines = self.index.texts[file].splitlines()[start - 1:end]
+        lines = split_lines(self.index.texts[file])[start - 1:end]
         return len("\n".join(lines).encode("utf-8"))
 
     def add(self, file: str, qual: str, kind: str, start: int, end: int, reason: str, depth: int, ref: _Ref) -> bool:
@@ -130,7 +139,7 @@ class _Expander:
         return True
 
     # -------------------------------------------------- reference collection
-    def dep_ref(self, dep: DependencyRef, origin: str, depth: int, owner: Tuple[str, str] = ("", "")) -> Optional[_Ref]:
+    def dep_ref(self, dep: DependencyRef, origin: str, depth: int, owner: tuple[str, str] = ("", "")) -> _Ref | None:
         if dep.form == "inline":                      # lambda: the code is visible where it is written
             return None
         if dep.symbol is None:
@@ -148,11 +157,11 @@ class _Expander:
             if res.status in ("missing", "unparsed"):
                 self.unres(name, file, facts.start, f"parameter type could hide a Depends() alias: {res.note}", "alias_hidden", (file, qual))
 
-    def refs_from_symbol(self, file: str, qual: str, depth: int) -> List[_Ref]:
+    def refs_from_symbol(self, file: str, qual: str, depth: int) -> list[_Ref]:
         mod = self.index.modules[file]
         d = mod.defs[qual]
         quals = [qual] if d.kind == "function" else [f"{qual}.__init__", f"{qual}.__call__"]
-        out: List[_Ref] = []
+        out: list[_Ref] = []
         for q in quals:
             facts = mod.funcs.get(q)
             if not facts:
@@ -167,7 +176,7 @@ class _Expander:
         return out
 
     # -------------------------------------------------- resolution
-    def process(self, ref: _Ref) -> List[_Ref]:
+    def process(self, ref: _Ref) -> list[_Ref]:
         res = self.index.resolve_name(ref.file, ref.name)
         if res.status == "repo" and res.file and res.qualname and res.kind in ("function", "class", "variable"):
             if ref.kind == "model" and not self.index.is_orm_class(res.file, res.qualname):
@@ -192,15 +201,17 @@ class _Expander:
         if ref.kind in ("dependency", "middleware"):
             self.unres(ref.name, ref.file, ref.line, res.note or res.status, kind, ref.owner)
             self.note(ref, f"not read: {res.note or res.status}")
-        elif ref.kind == "helper" and res.status in ("missing", "unparsed"):
+        elif ref.kind in ("helper", "model") and res.status in ("missing", "unparsed"):
+            # a NAME imported from repository code that was not found (settings, a config object, a validator table):
+            # the value that decides the control may live there
             self.unres(ref.name, ref.file, ref.line, res.note, kind, ref.owner)
             self.note(ref, f"not read: {res.note}")
         return []                                      # calls into third-party / stdlib code are not followed
 
-    def run(self, seeds: List[_Ref]) -> None:
+    def run(self, seeds: list[_Ref]) -> None:
         frontier = seeds
         for _ in range(self.budget.max_depth):
-            nxt: List[_Ref] = []
+            nxt: list[_Ref] = []
             for ref in sorted(frontier, key=lambda r: _RANK[r.kind]):
                 nxt += self.process(ref)
             frontier = nxt
@@ -208,12 +219,27 @@ class _Expander:
                 break
 
 
-def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit: Optional[str] = None,
-                  assumptions: Sequence[str] = (), budget: Optional[ContextBudget] = None,
+def _add_global_blockers(ex: "_Expander", index: RepoIndex, routes, analysed: set[str]) -> None:
+    """Repository code that could not be read might hold a global control (middleware, an app-wide dependency).
+    It is not tied to one route, so it is recorded as unresolved for EVERY changed route. Notes alone are free
+    text that no verdict rule can read."""
+    every_route = [f"{r.file}::{r.function}" for r in routes]
+    for path, mod in sorted(index.modules.items()):
+        if mod.error and path not in analysed:
+            ex.unresolved.append(Unresolved(
+                name=path, file=path, line=1, reason=f"could not be parsed ({mod.error}); it may hold a global control",
+                kind="unparsed_file", affects_routes=list(every_route)))
+    for path, reason in index.not_indexed:
+        ex.unresolved.append(Unresolved(name=path, file=path, line=1, reason=reason, kind="not_indexed",
+                                        affects_routes=list(every_route)))
+
+
+def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit: str | None = None,
+                  assumptions: Sequence[str] = (), budget: ContextBudget | None = None,
                   embedder=None, cache_dir=None, semgrep_hook=None) -> RepoContext:
     budget = budget or ContextBudget()
     index = RepoIndex(source)
-    not_analysed: List[NotAnalysed] = []
+    not_analysed: list[NotAnalysed] = []
     tuples = []
     for cf in changed:
         try:
@@ -228,13 +254,13 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
         if text is None:
             not_analysed.append(NotAnalysed(path=path, reason="file not found at this commit"))
             continue
-        n_lines = cf.changed_lines if cf.changed_lines is not None else text.count("\n") + 1
+        n_lines = cf.changed_lines if cf.changed_lines is not None else max(1, count_lines(text))
         tuples.append((path, n_lines, len(text.encode("utf-8"))))
         index.ensure(path)
 
     sel = select_files(tuples)                                    # Table 14 limits, shared with the rest of the pipeline
     not_analysed += [NotAnalysed(path=p, reason=r) for p, r in sel.not_analysed]
-    analysed: List[str] = []
+    analysed: list[str] = []
     for p in sel.analysed:
         mod = index.modules.get(p)
         if mod is None:
@@ -249,8 +275,8 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
     remaining = max(0, budget.max_total_bytes - changed_bytes)          # changed files first, context fills the rest
     cap = remaining if budget.max_context_bytes is None else min(remaining, budget.max_context_bytes)
     ex = _Expander(index, analysed, budget, cap)
-    seeds: List[_Ref] = []
-    seen_routers: Set[Tuple[str, str]] = set()
+    seeds: list[_Ref] = []
+    seen_routers: set[tuple[str, str]] = set()
     for r in routes:
         for dep in r.dependencies + r.inherited_dependencies:
             ref = ex.dep_ref(dep, f"{r.function} {dep.where}", 1, (r.file, r.function))
@@ -288,11 +314,12 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
                             seeds.append(mref)
     ex.run(seeds)
     ex.attribute_routes(routes)
+    _add_global_blockers(ex, index, routes, set(analysed))
 
     items = sorted(ex.items.values(), key=lambda i: (i.depth, i.file, i.start_line))
-    files_read = [FileRead(path=p, reason="changed file", lines=index.texts[p].count("\n") + 1,
+    files_read = [FileRead(path=p, reason="changed file", lines=count_lines(index.texts[p]),
                            bytes_sent=len(index.texts[p].encode("utf-8"))) for p in analysed]
-    by_file: Dict[str, List[ContextItem]] = {}
+    by_file: dict[str, list[ContextItem]] = {}
     for it in items:
         by_file.setdefault(it.file, []).append(it)
     for f, its in by_file.items():

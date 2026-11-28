@@ -5,20 +5,20 @@ Everything here is JSON-serialisable so a run can be stored in PostgreSQL.
 Source code is NOT stored in these records, only locations and reasons
 (privacy rule: no full source code is kept after a run).
 """
-from typing import List, Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel
 
 
 class ChangedFile(BaseModel):
     path: str
-    changed_lines: Optional[int] = None      # None -> counted from the file content
+    changed_lines: int | None = None      # None -> counted from the file content
 
 
 class DependencyRef(BaseModel):
     """One Depends()/Security() usage, wherever it was written."""
     expr: str                       # source text, e.g. "Depends(get_current_user)"
-    symbol: Optional[str] = None    # dotted name to resolve; None when inline or dynamic
+    symbol: str | None = None    # dotted name to resolve; None when inline or dynamic
     form: str = "name"              # name | factory | class-annotation | inline | dynamic
     where: str                      # param:<name> | decorator | router:<var> | include_router:<var> | alias:<name>
     file: str                       # file in which the expression is written (names resolve there)
@@ -28,25 +28,25 @@ class DependencyRef(BaseModel):
 
 class ParamInfo(BaseModel):
     name: str
-    annotation: Optional[str] = None
-    default: Optional[str] = None
+    annotation: str | None = None
+    default: str | None = None
 
 
 class RouteInfo(BaseModel):
     file: str
     function: str
-    methods: List[str]
-    path: Optional[str] = None
-    path_params: List[str] = []
-    router: Optional[str] = None            # variable the route is registered on
+    methods: list[str]
+    path: str | None = None
+    path_params: list[str] = []
+    router: str | None = None            # variable the route is registered on
     start_line: int                         # includes decorators
     end_line: int
     is_async: bool = False
-    params: List[ParamInfo] = []
-    dependencies: List[DependencyRef] = []            # on the route itself (params, decorator, aliases)
-    inherited_dependencies: List[DependencyRef] = []  # router / include_router / app level
-    calls: List[str] = []
-    response_model: Optional[str] = None
+    params: list[ParamInfo] = []
+    dependencies: list[DependencyRef] = []            # on the route itself (params, decorator, aliases)
+    inherited_dependencies: list[DependencyRef] = []  # router / include_router / app level
+    calls: list[str] = []
+    response_model: str | None = None
 
 
 class ContextItem(BaseModel):
@@ -65,6 +65,8 @@ class FileRead(BaseModel):
     reason: str
     lines: int
     bytes_sent: int
+    start_line: int | None = None       # the range the agent was shown (None = not recorded)
+    end_line: int | None = None
 
 
 class NotAnalysed(BaseModel):
@@ -75,7 +77,8 @@ class NotAnalysed(BaseModel):
 UnresolvedKind = Literal[
     "external_package",      # logic lives in a third-party or standard-library package, not in the repository
     "dynamic_expression",    # a Depends() argument that cannot be resolved statically
-    "unparsed_file",         # a repository file exists but could not be parsed
+    "unparsed_file",         # a repository file exists but could not be parsed (applies to every changed route)
+    "not_indexed",           # repository code that was never read (file count or size cap); applies to every route
     "missing_module",        # looks like repository code, but the module or symbol was not found
     "unknown_name",          # the name is not defined or imported where it is written
     "alias_hidden",          # a parameter type that may hide an Annotated[..., Depends()] alias
@@ -100,8 +103,8 @@ class Unresolved(BaseModel):
     line: int
     reason: str                     # human-readable cause
     kind: UnresolvedKind = "other"  # machine-readable cause
-    referenced_by: Optional[str] = None   # the function that directly refers to it, e.g. "get_user"
-    affects_routes: List[str] = []        # every route whose result depends on it, directly or through helpers and
+    referenced_by: str | None = None   # the function that directly refers to it, e.g. "get_user"
+    affects_routes: list[str] = []        # every route whose result depends on it, directly or through helpers and
                                           # dependencies, as "<file>::<function>" (same as RouteInfo.file + function)
 
     def describe(self) -> str:
@@ -117,16 +120,16 @@ class SearchRecord(BaseModel):
 
 
 class ContextBundle(BaseModel):
-    commit: Optional[str] = None
-    analysed: List[str] = []
-    not_analysed: List[NotAnalysed] = []
-    routes: List[RouteInfo] = []
-    items: List[ContextItem] = []
-    files_read: List[FileRead] = []
-    unresolved: List[Unresolved] = []
-    searched: List[SearchRecord] = []
-    assumptions: List[str] = []
-    notes: List[str] = []
+    commit: str | None = None
+    analysed: list[str] = []
+    not_analysed: list[NotAnalysed] = []
+    routes: list[RouteInfo] = []
+    items: list[ContextItem] = []
+    files_read: list[FileRead] = []
+    unresolved: list[Unresolved] = []
+    searched: list[SearchRecord] = []
+    assumptions: list[str] = []
+    notes: list[str] = []
     changed_bytes: int = 0          # bytes of changed code sent
     context_bytes: int = 0          # bytes of retrieved context; changed + context <= byte_limit
     byte_limit: int = 0             # shared Table 14 limit (80 KB)
