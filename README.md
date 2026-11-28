@@ -21,7 +21,7 @@ Ship It? reads a feature description and the code (or GitHub pull request) that 
 | Zoha Fatima | 23I-0823 | Verification (Semgrep, agent, evidence, verdicts) |
 | Fatima Tuz Zahra | 23I-3084 | Back end, GitHub App, context retrieval, deployment |
 
-## Current status (Assignment 3)
+## Current status
 
 Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in every pull request that changes a status.
 
@@ -41,10 +41,17 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | End-to-end derivation pipeline and developer review (F3) | ✅ | `securespec/pipeline.py`, `review.py` |
 | Derivation evaluation: metrics, gold-set runner, labeller agreement | 🚧 | `securespec/metrics.py`, `scripts/eval_derivation.py`, `scripts/label_agreement.py` |
 | Derivation alternatives comparison (Table 10) | 🚧 | `securespec/baseline.py`, `scripts/eval_ablation.py` |
-| Repository context retriever (F2) | 🚧 | `securespec/context/` |
-| Semgrep runner, verification agent, evidence validator, verdict engine (F4) | ⬜ | |
-| Report with suggested fixes (F5) | ⬜ | |
-| FastAPI service, GitHub App, Celery, Docker deployment (F1, F6) | 🚧 | `securespec/github_client`, `securespec/service/` |
+| Repository context retriever (F2) | ✅ | `securespec/context/` (offline-tested; real GitHub PR not yet run) |
+| Semgrep runner + 19 original ASVS-mapped rules with fixtures (F4) | ✅ | `securespec/verify/semgrep_runner.py`, `verify/rules/` |
+| Evidence validator, Table 8 verdict rules, job-layer invariants (F4) | ✅ | `securespec/verify/evidence.py`, `decide.py`, `invariants.py` |
+| Verification agent, independent verifier, run budget (F4) | 🚧 | `securespec/verify/agent.py`, `engine.py`, `budget.py`: offline-tested with a scripted model; **never run against live Gemini yet** |
+| Report with suggested fixes (F5) | ✅ | `securespec/report.py`, `GET /runs/{id}/report` |
+| FastAPI service, Celery worker, PostgreSQL, Alembic (F1) | 🚧 | `securespec/service/`, `migrations/`: tested on SQLite; PostgreSQL and Docker build not yet run |
+| GitHub: PR reading, comment-only review, webhook (F6) | 🚧 | `securespec/github_client/`, `service/`: tested against a fake GitHub; no real PR yet |
+| Streamlit interface, dashboard, feedback buttons (F7) | ✅ | `securespec/ui/` (Streamlit `AppTest` tests) |
+| Hardening: size/rate limits, redaction, JSON logs, cost caps, production checks | ✅ | `securespec/service/hardening.py` |
+| CI, CD, production compose + TLS proxy | 🚧 | `.github/workflows/`, `compose.prod.yml`, `deploy/`: written, never executed |
+| Verification benchmark: 20 dev items, B1, B2, metrics, eval script | 🚧 | `benchmark/verification/dev/`, `securespec/verify/bench.py`, `scripts/eval_verification.py`; **test split (60 items) and live results still missing** |
 
 ## Repository layout
 
@@ -102,7 +109,7 @@ docker-compose.yml         PostgreSQL + pgvector and Redis for later components
 
 ## Setup
 
-Requirements: Python 3.11+, Git, a Gemini API key from [Google AI Studio](https://aistudio.google.com/). Docker is only needed for the database and Redis, which later components use.
+Requirements: Python 3.14 (the Docker images and CI use 3.14), Git, a Gemini API key from [Google AI Studio](https://aistudio.google.com/). Docker is only needed for the database and Redis, which later components use.
 
 ```bash
 git clone <repo-url>
@@ -120,7 +127,7 @@ Edit `.env` and set your own key:
 
 ```
 GEMINI_API_KEY=<your key>
-LLM_MODEL=gemini-3.8-flash
+LLM_MODEL=gemini-3.5-flash-lite
 ```
 
 **Never commit `.env` or put a key in source code.** It is listed in `.gitignore`. If a key is ever exposed, revoke it in AI Studio and create a new one; removing it from the latest commit is not enough because git history keeps it.
@@ -205,7 +212,7 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 
 ## Known gaps and handoff notes
 
-- The dev set has 17 items; the proposal plans 20.
+- The derivation dev set has 17 items; the proposal plans 20.
 - Gold sets so far were labelled by one person. The proposal's procedure (two independent labellers, a third to resolve, Cohen's kappa reported) still has to be applied to the 50-description set.
 - The cross-encoder reranker from the proposal (Figure 3) is not implemented yet.
 - **Interface for the next component:** `derive_candidates(description)` returns a `CandidateSet` (capabilities, rejected tags, filter flags and the ranked candidates with scores). The applicability judge and the Mandatory/Recommended classifier take that as input.
@@ -230,9 +237,16 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 - Code sent to a hosted model leaves the user's machine. The product shows a notice, sends only the files it needs, and keeps findings and short evidence snippets, not full source code.
 - API errors are reported with status codes only; keys are never written to logs.
 
-## Roadmap
+## What is NOT done (honest list)
 
-Remaining Assignment 3 work: applicability judge and classifier, repository context retriever, Semgrep and verification agent, evidence validator and verdict rules, report, GitHub integration, first deployment, baselines B1 and B2. Assignment 4: dashboard, ablations, model and prompt comparisons, hardening, CI/CD, public deployment.
+- No live Gemini run exists: the agent prompts, thought-signature replay and cost estimates are unverified. First step: `python -m scripts.eval_verification --split dev --system S --limit 4`.
+- The 60-item frozen test split, exploit tests and two-labeller agreement (kappa) are not created; the 20 dev items were written and labelled by one person.
+- Docker build, `docker compose up`, PostgreSQL and a real GitHub pull request have not been exercised. See `docs/runbook.md` for the exact commands.
+- Out of scope so far: X1-X3, local-model comparison, peer usability test, demo paper, pitch.
+
+## Running and operating
+
+See `docs/runbook.md` (start, deploy, secrets, incidents), `docs/verification.md` (how a verdict is decided) and `docs/ai_card.md` (model card and limits).
 
 ## Licence and attribution
 
