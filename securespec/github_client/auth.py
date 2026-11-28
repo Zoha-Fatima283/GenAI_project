@@ -1,8 +1,9 @@
 """Token providers. A fine-grained PAT is allowed during early development (proposal 4.5);
 the GitHub App flow (JWT, then a short-lived installation token) is ready for when the App is registered."""
 import time
+from collections.abc import Callable
 from datetime import datetime
-from typing import Callable, Optional, Protocol
+from typing import Protocol
 
 import httpx
 
@@ -32,20 +33,20 @@ class AppTokenProvider:
     """Exchanges an App JWT for an installation token and caches it until shortly before it expires."""
 
     def __init__(self, app_id: str, private_key_pem: str, installation_id: int, *, base_url: str = API_URL,
-                 transport: Optional[httpx.BaseTransport] = None, clock: Callable[[], float] = time.time):
+                 transport: httpx.BaseTransport | None = None, clock: Callable[[], float] = time.time):
         if not app_id or not private_key_pem or not installation_id:
             raise ValueError("app_id, private key and installation id are required")
         self._app_id, self._key, self._installation = str(app_id), private_key_pem, int(installation_id)
         self._base = base_url.rstrip("/")
         self._transport, self._clock = transport, clock
-        self._cached: Optional[str] = None
+        self._cached: str | None = None
         self._expires = 0.0
 
     def __repr__(self) -> str:
         return f"AppTokenProvider(app_id={self._app_id!r}, installation_id={self._installation})"
 
     def _jwt(self) -> str:
-        import jwt                                  # PyJWT[crypto]; imported lazily so PAT-only setups do not need it
+        import jwt  # PyJWT[crypto]; imported lazily so PAT-only setups do not need it
         now = int(self._clock())
         return jwt.encode({"iat": now - 60, "exp": now + 9 * 60, "iss": self._app_id}, self._key, algorithm="RS256")
 
@@ -65,13 +66,13 @@ class AppTokenProvider:
         return self._cached
 
 
-def build_token_provider(settings, installation_id: Optional[int] = None) -> TokenProvider:
+def build_token_provider(settings, installation_id: int | None = None) -> TokenProvider:
     """App credentials when configured and an installation id is known, otherwise the PAT.
     Reads settings by attribute so it works with the current config.py and with the App fields added later."""
     app_id = getattr(settings, "github_app_id", "") or ""
     key_path = getattr(settings, "github_private_key_path", "") or ""
     if app_id and key_path and installation_id:
-        with open(key_path, "r", encoding="utf-8") as fh:
+        with open(key_path, encoding="utf-8") as fh:
             return AppTokenProvider(app_id, fh.read(), installation_id)
     pat = getattr(settings, "github_token", "")
     return StaticTokenProvider(pat.get_secret_value() if hasattr(pat, "get_secret_value") else str(pat or ""))

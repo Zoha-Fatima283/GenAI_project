@@ -1,7 +1,8 @@
 
 """Structured LLM calls: JSON schema mode, one retry with the error, then fail loudly."""
 
-from typing import Callable, Optional, Type, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -17,14 +18,17 @@ class LLMError(Exception):
 def _call_gemini(
     prompt: str,
     system: str,
-    schema: Type[BaseModel],
+    schema: type[BaseModel],
     model: str,
 ) -> str:
     from google import genai
     from google.genai import types
 
+    api_key = settings.gemini_api_key.get_secret_value()
+    if not api_key:
+        raise LLMError("GEMINI_API_KEY is not set")
     client = genai.Client(
-        api_key=settings.gemini_api_key.get_secret_value(),
+        api_key=api_key,
         http_options=types.HttpOptions(
             timeout=settings.llm_timeout_s * 1000,
             retry_options=types.HttpRetryOptions(
@@ -54,10 +58,10 @@ def _call_gemini(
         client.close()
 def generate_structured(
     prompt: str,
-    schema: Type[T],
+    schema: type[T],
     system: str = "",
-    call: Optional[Callable] = None,
-    model: Optional[str] = None,
+    call: Callable | None = None,
+    model: str | None = None,
 ) -> T:
 
     call = call or _call_gemini

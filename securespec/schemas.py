@@ -1,7 +1,8 @@
 """Interfaces agreed in week 1: verdict schema + requirement schema. Change only by team agreement."""
 from enum import Enum
-from typing import List, Optional
+
 from pydantic import BaseModel, Field, field_validator
+
 
 class Verdict(str, Enum):
     SATISFIED = "Satisfied"
@@ -25,7 +26,7 @@ class AsvsRequirement(BaseModel):
     section: str
     text: str
     level: int = Field(ge=1, le=3)
-    capability_tags: List[str] = []
+    capability_tags: list[str] = []
     verifiability: str = "code"       # code | configuration | process
 
 class DerivedRequirement(BaseModel):
@@ -45,13 +46,13 @@ class VerificationResult(BaseModel):
     asvs_id: str
     verdict: Verdict
     source: Source = Source.NONE
-    severity: Optional[str] = None    # Critical/High/Medium/Low for Violated
-    cwe: Optional[str] = None
-    evidence: List[EvidenceSpan] = []
-    missing_context: List[str] = []
+    severity: str | None = None    # Critical/High/Medium/Low for Violated
+    cwe: str | None = None
+    evidence: list[EvidenceSpan] = []
+    missing_context: list[str] = []
     explanation: str = ""
-    suggested_fix: Optional[str] = None
-    flags: List[str] = []
+    suggested_fix: str | None = None
+    flags: list[str] = []
 
     @field_validator("severity")
     @classmethod
@@ -71,7 +72,7 @@ class VerificationResult(BaseModel):
 
 class RunInput(BaseModel):
     feature_description: str = Field(min_length=10)
-    code: Optional[str] = None
-    pr_url: Optional[str] = None
+    code: str | None = None
+    pr_url: str | None = None
     target_level: int = 1
-    assumptions: List[str] = []       # shown in report, never turned into Satisfied
+    assumptions: list[str] = []       # shown in report, never turned into Satisfied

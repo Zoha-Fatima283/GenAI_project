@@ -2,15 +2,15 @@
 """Load the ASVS knowledge base and filter it by level and capability tags."""
 
 import json
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, List, Optional
 
 from securespec.schemas import AsvsRequirement
 
 DATA_PATH = Path("data/asvs_v5.jsonl")
 
 
-def load_asvs(path: Path = DATA_PATH) -> List[AsvsRequirement]:
+def load_asvs(path: Path = DATA_PATH) -> list[AsvsRequirement]:
     """Load ASVS requirements from a JSONL file."""
     reqs = []
 
@@ -24,10 +24,10 @@ def load_asvs(path: Path = DATA_PATH) -> List[AsvsRequirement]:
 
 
 def filter_requirements(
-    reqs: List[AsvsRequirement],
-    tags: Optional[Iterable[str]] = None,
+    reqs: list[AsvsRequirement],
+    tags: Iterable[str] | None = None,
     max_level: int = 1,
-) -> List[AsvsRequirement]:
+) -> list[AsvsRequirement]:
     """Filter requirements by maximum ASVS level and capability tags."""
 
     out = [r for r in reqs if r.level <= max_level]

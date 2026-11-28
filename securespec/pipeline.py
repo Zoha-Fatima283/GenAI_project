@@ -3,7 +3,6 @@
 Needs securespec.derive.derive_candidates with the `rerank` and `reranker` parameters
 (merge feature/reranker first).
 """
-from typing import List, Optional
 
 from pydantic import BaseModel
 
@@ -17,23 +16,23 @@ class EditEvent(BaseModel):
     time: str                      # UTC, ISO 8601
     action: str                    # promote | demote | remove | confirm
     asvs_id: str
-    from_cls: Optional[str] = None
-    to_cls: Optional[str] = None
+    from_cls: str | None = None
+    to_cls: str | None = None
 
 
 class DerivationRun(BaseModel):
     description: str
     target_level: int = 1
-    capabilities: List[str] = []
-    rejected_tags: List[str] = []
-    requirements: List[DerivedRequirement] = []
-    warnings: List[str] = []
-    edit_log: List[EditEvent] = []
+    capabilities: list[str] = []
+    rejected_tags: list[str] = []
+    requirements: list[DerivedRequirement] = []
+    warnings: list[str] = []
+    edit_log: list[EditEvent] = []
 
 
 def derive_requirements(description: str, target_level: int = 1, top_k: int = 20,
                         rerank: bool = False, retriever=None, reranker=None,
-                        call: Optional[object] = None) -> DerivationRun:
+                        call: object | None = None) -> DerivationRun:
     """`call` is the offline LLM hook used by llm.generate_structured (for tests)."""
     description = description.strip()
     if len(description) < 10:

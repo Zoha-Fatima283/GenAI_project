@@ -4,8 +4,8 @@ Only confirmed requirements go on to verification. Not-applicable items (includi
 process-only ones) are listed but cannot be promoted or confirmed, because the product
 cannot verify them from source code.
 """
-from datetime import datetime, timezone
-from typing import List, Optional, Sequence
+from collections.abc import Sequence
+from datetime import UTC, datetime
 
 from securespec.classify import MAX_MANDATORY
 from securespec.pipeline import DerivationRun, EditEvent
@@ -22,9 +22,9 @@ def _find(run: DerivationRun, asvs_id: str) -> DerivedRequirement:
     raise KeyError(f"{asvs_id} is not in the list")
 
 
-def _log(run: DerivationRun, action: str, asvs_id: str, frm: Optional[ReqClass], to: Optional[ReqClass]):
+def _log(run: DerivationRun, action: str, asvs_id: str, frm: ReqClass | None, to: ReqClass | None):
     run.edit_log.append(EditEvent(
-        time=datetime.now(timezone.utc).isoformat(timespec="seconds"), action=action, asvs_id=asvs_id,
+        time=datetime.now(UTC).isoformat(timespec="seconds"), action=action, asvs_id=asvs_id,
         from_cls=frm.value if frm else None, to_cls=to.value if to else None))
 
 
@@ -63,7 +63,7 @@ def remove(run: DerivationRun, asvs_id: str) -> None:
     _log(run, "remove", asvs_id, d.cls, None)
 
 
-def confirm(run: DerivationRun, asvs_ids: Optional[Sequence[str]] = None) -> None:
+def confirm(run: DerivationRun, asvs_ids: Sequence[str] | None = None) -> None:
     """Confirm the given IDs, or every Mandatory item when none are given."""
     if asvs_ids is None:
         targets = [d for d in run.requirements if d.cls == ReqClass.MANDATORY]
@@ -82,5 +82,5 @@ def confirm(run: DerivationRun, asvs_ids: Optional[Sequence[str]] = None) -> Non
             _log(run, "confirm", d.requirement.asvs_id, d.cls, d.cls)
 
 
-def confirmed_requirements(run: DerivationRun) -> List[DerivedRequirement]:
+def confirmed_requirements(run: DerivationRun) -> list[DerivedRequirement]:
     return [d for d in run.requirements if d.confirmed]

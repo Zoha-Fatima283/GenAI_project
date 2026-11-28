@@ -1,8 +1,7 @@
 import pytest
 
 from securespec.pipeline import DerivationRun
-from securespec.review import (MAX_CONFIRMED, confirm, confirmed_requirements, demote,
-                               promote, remove)
+from securespec.review import MAX_CONFIRMED, confirm, confirmed_requirements, demote, promote, remove
 from securespec.schemas import AsvsRequirement, DerivedRequirement, ReqClass
 
 

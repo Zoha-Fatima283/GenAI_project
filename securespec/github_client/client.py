@@ -8,7 +8,7 @@ Safety by construction (proposal 4.5, tested in tests/test_github_client.py):
 """
 import re
 import time
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from collections.abc import Callable, Sequence
 from urllib.parse import quote, urlsplit
 
 import httpx
@@ -53,12 +53,12 @@ class AuthError(GitHubError):
 
 
 class RateLimited(GitHubError):
-    def __init__(self, status: int, reset_at: Optional[int] = None):
+    def __init__(self, status: int, reset_at: int | None = None):
         super().__init__(status, "rate_limited", "GitHub rate limit reached; retry later")
         self.reset_at = reset_at
 
 
-def parse_pr_url(url: str) -> Tuple[str, str, int]:
+def parse_pr_url(url: str) -> tuple[str, str, int]:
     """Accept only https://github.com/<owner>/<repo>/pull/<n>. The URL is user input, so nothing else gets through."""
     try:
         u = urlsplit((url or "").strip())
@@ -95,7 +95,7 @@ class GitHubClient:
     WRITE_METHODS = ("post_review",)
 
     def __init__(self, tokens: TokenProvider, *, base_url: str = API_URL, timeout: float = 20.0,
-                 max_attempts: int = 3, transport: Optional[httpx.BaseTransport] = None,
+                 max_attempts: int = 3, transport: httpx.BaseTransport | None = None,
                  sleep: Callable[[float], None] = time.sleep):
         self._tokens = tokens
         self._base = base_url.rstrip("/")
@@ -116,7 +116,7 @@ class GitHubClient:
             return path.startswith("/repos/")
         return method == "POST" and _REVIEW_PATH.fullmatch(path) is not None
 
-    def _headers(self, accept: str) -> Dict[str, str]:
+    def _headers(self, accept: str) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._tokens.token()}", "Accept": accept,
                 "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "ship-it-security-review"}
 
@@ -138,8 +138,8 @@ class GitHubClient:
             raise GitHubError(s, "unprocessable", "GitHub rejected the request (for example a comment on a line outside the diff)")
         raise GitHubError(s, "server_error" if s >= 500 else "error", "unexpected response from GitHub")
 
-    def _request(self, method: str, path: str, *, params: Optional[dict] = None, json: Optional[dict] = None,
-                 accept: str = "application/vnd.github+json", stream_limit: Optional[int] = None,
+    def _request(self, method: str, path: str, *, params: dict | None = None, json: dict | None = None,
+                 accept: str = "application/vnd.github+json", stream_limit: int | None = None,
                  follow_redirects: bool = False) -> httpx.Response:
         if not self._allowed(method, path):
             raise GitHubError(0, "blocked", f"{method} {path.split('?')[0]} is not allowed by this client")
@@ -193,10 +193,10 @@ class GitHubClient:
             raise GitHubError(200, "bad_response", "unexpected pull request payload")
 
     def list_pull_files(self, owner: str, repo: str, number: int,
-                        max_files: int = DEFAULT_MAX_PR_FILES) -> Tuple[List[PRFile], bool]:
+                        max_files: int = DEFAULT_MAX_PR_FILES) -> tuple[list[PRFile], bool]:
         """Files changed by the pull request. The bool is True when the pull request has more files than max_files."""
         _check_repo(owner, repo)
-        files: List[PRFile] = []
+        files: list[PRFile] = []
         page = 1
         while len(files) <= max_files:
             data = self._json(self._request("GET", f"/repos/{owner}/{repo}/pulls/{int(number)}/files",
@@ -212,7 +212,7 @@ class GitHubClient:
             page += 1
         return files[:max_files], len(files) > max_files
 
-    def get_file(self, owner: str, repo: str, path: str, ref: str) -> Optional[str]:
+    def get_file(self, owner: str, repo: str, path: str, ref: str) -> str | None:
         """Text of one file at a ref, or None when it does not exist there."""
         _check_repo(owner, repo)
         if not _REF.fullmatch(ref or "") or ".." in ref:

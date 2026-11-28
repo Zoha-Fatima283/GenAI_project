@@ -1,6 +1,5 @@
 """Size limits and file prioritisation (Table 14). Pure stdlib so it is easy to test."""
 from dataclasses import dataclass, field
-from typing import List, Tuple
 
 MAX_FILES, MAX_LINES, MAX_BYTES = 10, 600, 80 * 1024
 
@@ -17,8 +16,8 @@ def priority(path: str) -> int:
 
 @dataclass
 class Selection:
-    analysed: List[str] = field(default_factory=list)
-    not_analysed: List[Tuple[str, str]] = field(default_factory=list)  # (path, reason)
+    analysed: list[str] = field(default_factory=list)
+    not_analysed: list[tuple[str, str]] = field(default_factory=list)  # (path, reason)
 
 def select_files(changed):
     """changed: list of (path, changed_lines, size_bytes). Non-Python files are rejected.

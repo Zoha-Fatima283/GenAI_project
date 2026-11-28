@@ -2,8 +2,16 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from securespec.metrics import (citation_correctness, class_accuracy, cohen_kappa, item_f1,
-                                prf, recall_at_k, set_counts, valid_id_rate)
+from securespec.metrics import (
+    citation_correctness,
+    class_accuracy,
+    cohen_kappa,
+    item_f1,
+    prf,
+    recall_at_k,
+    set_counts,
+    valid_id_rate,
+)
 
 
 def test_recall_at_k():

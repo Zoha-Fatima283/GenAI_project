@@ -2,8 +2,9 @@
 so the same code runs on a pasted snippet, a local clone, or (later) GitHub at the PR head commit."""
 import os
 import posixpath
+from collections.abc import Mapping
 from pathlib import Path
-from typing import List, Mapping, Optional, Protocol
+from typing import Protocol
 
 MAX_SOURCE_FILES = 2000
 MAX_READ_BYTES = 1_000_000
@@ -29,8 +30,8 @@ def norm_path(path: str) -> str:
 
 
 class FileSource(Protocol):
-    def list_python_files(self) -> List[str]: ...
-    def read(self, path: str) -> Optional[str]: ...
+    def list_python_files(self) -> list[str]: ...
+    def read(self, path: str) -> str | None: ...
 
 
 class DictSource:
@@ -39,10 +40,10 @@ class DictSource:
     def __init__(self, files: Mapping[str, str]):
         self._files = {norm_path(k): v for k, v in files.items()}
 
-    def list_python_files(self) -> List[str]:
+    def list_python_files(self) -> list[str]:
         return sorted(p for p in self._files if p.endswith(".py"))
 
-    def read(self, path: str) -> Optional[str]:
+    def read(self, path: str) -> str | None:
         return self._files.get(norm_path(path))
 
 
@@ -54,8 +55,8 @@ class LocalDirSource:
         if not self.root.is_dir():
             raise NotADirectoryError(str(self.root))
 
-    def list_python_files(self) -> List[str]:
-        out: List[str] = []
+    def list_python_files(self) -> list[str]:
+        out: list[str] = []
         for dirpath, dirnames, filenames in os.walk(self.root):
             dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
             for name in sorted(filenames):
@@ -66,7 +67,7 @@ class LocalDirSource:
                         return out
         return out
 
-    def read(self, path: str) -> Optional[str]:
+    def read(self, path: str) -> str | None:
         target = (self.root / norm_path(path)).resolve()
         if not target.is_relative_to(self.root) or not target.is_file():   # also blocks symlink escapes
             return None

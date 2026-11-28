@@ -8,12 +8,12 @@ import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple
 
 import numpy as np
 from rank_bm25 import BM25Okapi
 
 from securespec.retrieval import rrf_fuse, tokenize
+from securespec.textlines import split_lines
 
 MAX_CHUNK_CHARS = 3000
 CLASS_HEADER_LINES = 30
@@ -21,7 +21,7 @@ DENSE_POOL = 50
 _CAMEL = re.compile(r"([a-z0-9])([A-Z])")
 
 
-def code_tokens(text: str) -> List[str]:
+def code_tokens(text: str) -> list[str]:
     """tokenize() splits on underscores; this also splits camelCase (getCurrentUser)."""
     return tokenize(_CAMEL.sub(r"\1 \2", text))
 
@@ -35,10 +35,10 @@ class Chunk:
     text: str
 
 
-def build_chunks(index) -> List[Chunk]:
-    chunks: List[Chunk] = []
+def build_chunks(index) -> list[Chunk]:
+    chunks: list[Chunk] = []
     for path in sorted(index.modules):
-        lines = index.texts[path].splitlines()
+        lines = split_lines(index.texts[path])
         for qual, d in index.modules[path].defs.items():
             if d.kind == "variable":
                 continue
@@ -48,7 +48,7 @@ def build_chunks(index) -> List[Chunk]:
 
 
 class CodeIndex:
-    def __init__(self, index, embedder=None, cache_dir: Optional[Path] = None, commit: Optional[str] = None):
+    def __init__(self, index, embedder=None, cache_dir: Path | None = None, commit: str | None = None):
         self.chunks = build_chunks(index)
         self._embedder = embedder
         self._cache_dir = Path(cache_dir) if cache_dir else None
@@ -56,7 +56,7 @@ class CodeIndex:
         docs = [code_tokens(f"{c.file} {c.symbol} {c.text}") for c in self.chunks]
         self._doc_sets = [set(d) for d in docs]
         self._bm25 = BM25Okapi(docs) if any(docs) else None
-        self._matrix: Optional[np.ndarray] = None
+        self._matrix: np.ndarray | None = None
 
     def _fingerprint(self) -> str:
         h = hashlib.sha256()
@@ -80,7 +80,7 @@ class CodeIndex:
             np.savez(cache, fingerprint=np.array(fp), matrix=self._matrix)
         return self._matrix
 
-    def search(self, query: str, k: int = 5) -> List[Tuple[Chunk, float]]:
+    def search(self, query: str, k: int = 5) -> list[tuple[Chunk, float]]:
         q_tokens = code_tokens(query)
         if not self.chunks or not q_tokens:
             return []

@@ -5,9 +5,10 @@ The hybrid retriever returns a wide pool (RERANK_POOL). The cross-encoder reads
 applicability judge. Importing this module never downloads a model.
 """
 import os
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import lru_cache
-from typing import List, Optional, Protocol, Sequence
+from typing import Protocol
 
 from securespec.retrieval import Hit, doc_text
 
@@ -16,7 +17,7 @@ RERANK_POOL = 40   # hits taken from hybrid retrieval before reranking
 
 
 class Scorer(Protocol):
-    def score(self, query: str, docs: Sequence[str]) -> List[float]: ...
+    def score(self, query: str, docs: Sequence[str]) -> list[float]: ...
 
 
 class CrossEncoderReranker:
@@ -26,7 +27,7 @@ class CrossEncoderReranker:
         self.model_name = model_name
         self._model = None
 
-    def score(self, query: str, docs: Sequence[str]) -> List[float]:
+    def score(self, query: str, docs: Sequence[str]) -> list[float]:
         if not docs:
             return []
         if self._model is None:
@@ -43,7 +44,7 @@ def get_reranker() -> CrossEncoderReranker:
 
 
 def rerank_hits(query: str, hits: Sequence[Hit], scorer: Scorer,
-                top_k: Optional[int] = None) -> List[Hit]:
+                top_k: int | None = None) -> list[Hit]:
     """Reorder hits by cross-encoder score (descending).
 
     Each returned Hit keeps its fused score and BM25/dense ranks and gains

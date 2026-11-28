@@ -1,5 +1,5 @@
 """Records returned by the GitHub client. Pull request title and body are untrusted text."""
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -15,8 +15,8 @@ class PullRequest(BaseModel):
     head_sha: str
     base_sha: str
     base_ref: str = ""
-    head_repo: Optional[str] = None  # "owner/name" of the fork or branch repo
-    author: Optional[str] = None
+    head_repo: str | None = None  # "owner/name" of the fork or branch repo
+    author: str | None = None
     changed_files: int = 0
     additions: int = 0
     deletions: int = 0
@@ -27,8 +27,8 @@ class PRFile(BaseModel):
     status: str                     # added | modified | removed | renamed | ...
     additions: int = 0
     deletions: int = 0
-    patch: Optional[str] = None     # GitHub omits it for large or binary files
-    previous_path: Optional[str] = None
+    patch: str | None = None     # GitHub omits it for large or binary files
+    previous_path: str | None = None
 
 
 class ReviewComment(BaseModel):
@@ -40,4 +40,4 @@ class ReviewComment(BaseModel):
 
 class ReviewResult(BaseModel):
     id: int
-    url: Optional[str] = None
+    url: str | None = None

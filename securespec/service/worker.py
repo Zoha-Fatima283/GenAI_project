@@ -17,6 +17,10 @@ from securespec.service.settings import ServiceSettings
 
 log = logging.getLogger("securespec.service")
 svc = ServiceSettings()
+from securespec.service.hardening import configure_logging  # noqa: E402
+
+configure_logging((app_settings.gemini_api_key.get_secret_value(), app_settings.github_token.get_secret_value(),
+                   svc.service_api_key.get_secret_value(), svc.github_webhook_secret.get_secret_value()))
 
 celery_app = Celery("securespec", broker=app_settings.redis_url)
 celery_app.conf.update(
@@ -34,7 +38,8 @@ celery_app.conf.update(
 def get_deps() -> jobs.Deps:
     """Built once per worker process: database, verifier, GitHub client factory."""
     engine = db.make_engine(app_settings.database_url)
-    db.Base.metadata.create_all(engine)
+    if svc.auto_create_tables:
+        db.Base.metadata.create_all(engine)
     verifier, warning = jobs.load_verifier(svc.verifier)
     creds = types.SimpleNamespace(github_token=app_settings.github_token, github_app_id=svc.github_app_id,
                                   github_private_key_path=svc.github_private_key_path)

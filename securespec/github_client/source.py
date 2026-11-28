@@ -5,19 +5,18 @@ memory instead of making one API call per file. Only Python files are kept; limi
 very large or hostile archives."""
 import io
 import zipfile
-from typing import Dict, List, Optional, Tuple
 
-from securespec.context.sources import MAX_SOURCE_FILES, _SKIP_DIRS, PathError, norm_path
+from securespec.context.sources import _SKIP_DIRS, MAX_SOURCE_FILES, PathError, norm_path
 
 MAX_PY_FILE_BYTES = 200_000
 MAX_PY_TOTAL_BYTES = 40 * 1024 * 1024
 
 
 def extract_python_files(data: bytes, max_files: int = MAX_SOURCE_FILES, max_file_bytes: int = MAX_PY_FILE_BYTES,
-                         max_total_bytes: int = MAX_PY_TOTAL_BYTES) -> Tuple[Dict[str, str], List[Tuple[str, str]]]:
+                         max_total_bytes: int = MAX_PY_TOTAL_BYTES) -> tuple[dict[str, str], list[tuple[str, str]]]:
     """(files, skipped). Paths are repo-relative; GitHub's leading '<owner>-<repo>-<sha>/' folder is removed."""
-    files: Dict[str, str] = {}
-    skipped: List[Tuple[str, str]] = []
+    files: dict[str, str] = {}
+    skipped: list[tuple[str, str]] = []
     total = 0
     try:
         zf = zipfile.ZipFile(io.BytesIO(data))
@@ -55,19 +54,19 @@ def extract_python_files(data: bytes, max_files: int = MAX_SOURCE_FILES, max_fil
 class GitHubSource:
     def __init__(self, client, owner: str, repo: str, ref: str):
         self._client, self._owner, self._repo, self._ref = client, owner, repo, ref
-        self._py: Optional[Dict[str, str]] = None
-        self.skipped: List[Tuple[str, str]] = []
-        self._other: Dict[str, Optional[str]] = {}
+        self._py: dict[str, str] | None = None
+        self.skipped: list[tuple[str, str]] = []
+        self._other: dict[str, str | None] = {}
 
-    def _load(self) -> Dict[str, str]:
+    def _load(self) -> dict[str, str]:
         if self._py is None:
             self._py, self.skipped = extract_python_files(self._client.download_archive(self._owner, self._repo, self._ref))
         return self._py
 
-    def list_python_files(self) -> List[str]:
+    def list_python_files(self) -> list[str]:
         return sorted(self._load())
 
-    def read(self, path: str) -> Optional[str]:
+    def read(self, path: str) -> str | None:
         p = norm_path(path)
         files = self._load()
         if p in files:

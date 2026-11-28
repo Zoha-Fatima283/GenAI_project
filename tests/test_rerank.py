@@ -1,7 +1,7 @@
 import pytest
 
 from securespec.rerank import rerank_hits
-from securespec.retrieval import HybridRetriever, Hit
+from securespec.retrieval import Hit, HybridRetriever
 from securespec.schemas import AsvsRequirement
 
 
