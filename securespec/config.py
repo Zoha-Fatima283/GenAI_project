@@ -26,6 +26,9 @@ class Settings(BaseSettings):
 
     # GitHub integration
     github_token: SecretStr = SecretStr("")
+    github_app_id: str = ""
+    github_private_key_path: str = ""
+    github_webhook_secret: SecretStr = SecretStr("")
 
     # Security requirements
     target_asvs_level: int = 1
