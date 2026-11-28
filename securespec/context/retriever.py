@@ -39,7 +39,11 @@ class _Ref:
     kind: str            # dependency | middleware | helper | model
     origin: str
     depth: int
-    by: str = ""        # route or function that led here
+    owner: Tuple[str, str] = ("", "")   # (file, function) that refers to it
+
+    @property
+    def by(self) -> str:
+        return self.owner[1]
 
 
 _RANK = {"dependency": 0, "middleware": 1, "helper": 2, "model": 3}
@@ -51,20 +55,40 @@ class _Expander:
         self.items: Dict[Tuple[str, str], ContextItem] = {}
         self.visited: Set[Tuple[str, str]] = set()
         self.unresolved: List[Unresolved] = []
+        self._owners: List[Set[Tuple[str, str]]] = []      # referrers of each unresolved entry
+        self.edges: Dict[Tuple[str, str], Set[Tuple[str, str]]] = {}   # referrer -> symbols it leads to
         self.log: List[SearchRecord] = []
         self.bytes = 0
         self.truncated = False
         self._ctx_files: Set[str] = set()
-        self._seen_unres: Set[tuple] = set()
+        self._seen_unres: Dict[tuple, int] = {}
         self._seen_log: Set[tuple] = set()
 
     # -------------------------------------------------- bookkeeping
-    def unres(self, name: str, file: str, line: int, reason: str, kind: str, by: str = "") -> None:
+    def unres(self, name: str, file: str, line: int, reason: str, kind: str,
+              owner: Tuple[str, str] = ("", "")) -> None:
         key = (name, file, reason)
         if key not in self._seen_unres:
-            self._seen_unres.add(key)
+            self._seen_unres[key] = len(self.unresolved)
             self.unresolved.append(Unresolved(name=name, file=file, line=line, reason=reason, kind=kind,
-                                              referenced_by=by or None))
+                                              referenced_by=owner[1] or None))
+            self._owners.append(set())
+        if owner[1]:
+            self._owners[self._seen_unres[key]].add(owner)
+
+    def attribute_routes(self, routes) -> None:
+        """affects_routes: every route from which the entry is reachable through resolved symbols."""
+        for r in routes:
+            start = (r.file, r.function)
+            reach, stack = {start}, [start]
+            while stack:
+                for nxt in self.edges.get(stack.pop(), ()):
+                    if nxt not in reach:
+                        reach.add(nxt)
+                        stack.append(nxt)
+            for u, owners in zip(self.unresolved, self._owners):
+                if owners & reach and f"{r.file}::{r.function}" not in u.affects_routes:
+                    u.affects_routes.append(f"{r.file}::{r.function}")
 
     def note(self, ref: _Ref, outcome: str) -> None:
         key = (ref.name, ref.file, outcome)
@@ -85,18 +109,18 @@ class _Expander:
         size = self._size(file, start, end)
         if size > self.budget.max_item_bytes:
             self.unres(qual, ref.file, ref.line, f"{qual} in {file} is too large to include ({size} bytes); use get_slice",
-                       "symbol_too_large", ref.by)
+                       "symbol_too_large", ref.owner)
             self.note(ref, f"found {file}:{start}-{end} but too large to include")
             return False
         if file not in self._ctx_files and len(self._ctx_files) >= self.budget.max_context_files:
             self.truncated = True
-            self.unres(qual, ref.file, ref.line, f"context file limit reached; {file} was not included", "budget_limit", ref.by)
+            self.unres(qual, ref.file, ref.line, f"context file limit reached; {file} was not included", "budget_limit", ref.owner)
             self.note(ref, "skipped: context file limit reached")
             return False
         if self.bytes + size > self.cap:
             self.truncated = True
             self.unres(qual, ref.file, ref.line, f"context size limit reached ({self.budget.max_total_bytes} bytes shared "
-                       f"with the changed files); {file} was not included", "budget_limit", ref.by)
+                       f"with the changed files); {file} was not included", "budget_limit", ref.owner)
             self.note(ref, "skipped: context size limit reached")
             return False
         self.items[key] = ContextItem(file=file, symbol=qual, kind=kind, start_line=start, end_line=end,
@@ -106,14 +130,14 @@ class _Expander:
         return True
 
     # -------------------------------------------------- reference collection
-    def dep_ref(self, dep: DependencyRef, origin: str, depth: int, by: str = "") -> Optional[_Ref]:
+    def dep_ref(self, dep: DependencyRef, origin: str, depth: int, owner: Tuple[str, str] = ("", "")) -> Optional[_Ref]:
         if dep.form == "inline":                      # lambda: the code is visible where it is written
             return None
         if dep.symbol is None:
             self.unres(dep.expr, dep.file, dep.line, "dependency expression is dynamic and cannot be resolved statically",
-                       "dynamic_expression", by)
+                       "dynamic_expression", owner)
             return None
-        return _Ref(dep.symbol, dep.file, dep.line, "dependency", origin, depth, by)
+        return _Ref(dep.symbol, dep.file, dep.line, "dependency", origin, depth, owner)
 
     def check_aliases(self, file: str, qual: str) -> None:
         """A parameter type we cannot resolve might be an Annotated[..., Depends()] alias that is
@@ -122,7 +146,7 @@ class _Expander:
         for _, name in (facts.alias_params if facts else []):
             res = self.index.resolve_name(file, name)
             if res.status in ("missing", "unparsed"):
-                self.unres(name, file, facts.start, f"parameter type could hide a Depends() alias: {res.note}", "alias_hidden", qual)
+                self.unres(name, file, facts.start, f"parameter type could hide a Depends() alias: {res.note}", "alias_hidden", (file, qual))
 
     def refs_from_symbol(self, file: str, qual: str, depth: int) -> List[_Ref]:
         mod = self.index.modules[file]
@@ -135,11 +159,11 @@ class _Expander:
                 continue
             self.check_aliases(file, q)
             for dep in self.index.function_dependencies(file, q):
-                r = self.dep_ref(dep, f"{qual} {dep.where}", depth, qual)
+                r = self.dep_ref(dep, f"{qual} {dep.where}", depth, (file, qual))
                 if r:
                     out.append(r)
-            out += [_Ref(c, file, facts.start, "helper", f"called by {qual}", depth, qual) for c in facts.calls]
-            out += [_Ref(n, file, facts.start, "model", f"used by {qual}", depth, qual) for n in sorted(facts.names_used)]
+            out += [_Ref(c, file, facts.start, "helper", f"called by {qual}", depth, (file, qual)) for c in facts.calls]
+            out += [_Ref(n, file, facts.start, "model", f"used by {qual}", depth, (file, qual)) for n in sorted(facts.names_used)]
         return out
 
     # -------------------------------------------------- resolution
@@ -155,6 +179,8 @@ class _Expander:
             if ok:
                 self.note(ref, f"found {res.file}:{d.start}-{d.end} ({d.kind})")
             key = (res.file, res.qualname)
+            if ref.owner[1]:
+                self.edges.setdefault(ref.owner, set()).add(key)          # referrer -> what it leads to
             if ok and d.kind in ("function", "class") and key not in self.visited and ref.depth < self.budget.max_depth:
                 self.visited.add(key)
                 return self.refs_from_symbol(res.file, res.qualname, ref.depth + 1)
@@ -164,10 +190,10 @@ class _Expander:
         kind = {"external": "external_package", "stdlib": "external_package", "missing": "missing_module",
                 "unparsed": "unparsed_file"}.get(res.status, "unknown_name")
         if ref.kind in ("dependency", "middleware"):
-            self.unres(ref.name, ref.file, ref.line, res.note or res.status, kind, ref.by)
+            self.unres(ref.name, ref.file, ref.line, res.note or res.status, kind, ref.owner)
             self.note(ref, f"not read: {res.note or res.status}")
         elif ref.kind == "helper" and res.status in ("missing", "unparsed"):
-            self.unres(ref.name, ref.file, ref.line, res.note, kind, ref.by)
+            self.unres(ref.name, ref.file, ref.line, res.note, kind, ref.owner)
             self.note(ref, f"not read: {res.note}")
         return []                                      # calls into third-party / stdlib code are not followed
 
@@ -227,14 +253,14 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
     seen_routers: Set[Tuple[str, str]] = set()
     for r in routes:
         for dep in r.dependencies + r.inherited_dependencies:
-            ref = ex.dep_ref(dep, f"{r.function} {dep.where}", 1, r.function)
+            ref = ex.dep_ref(dep, f"{r.function} {dep.where}", 1, (r.file, r.function))
             if ref:
                 seeds.append(ref)
-        seeds += [_Ref(c, r.file, r.start_line, "helper", f"called by {r.function}", 1, r.function) for c in r.calls]
+        seeds += [_Ref(c, r.file, r.start_line, "helper", f"called by {r.function}", 1, (r.file, r.function)) for c in r.calls]
         facts = index.facts(r.file, r.function)
         ex.check_aliases(r.file, r.function)
         if facts:
-            seeds += [_Ref(n, r.file, r.start_line, "model", f"used by {r.function}", 1, r.function) for n in sorted(facts.names_used)]
+            seeds += [_Ref(n, r.file, r.start_line, "model", f"used by {r.function}", 1, (r.file, r.function)) for n in sorted(facts.names_used)]
 
         key = (r.file, r.router or "")
         if r.router and key not in seen_routers and r.router in index.modules[r.file].routers:
@@ -244,23 +270,24 @@ def build_context(source: FileSource, changed: Sequence[ChangedFile], *, commit:
             if decl.kind == "APIRouter" and len(nodes) == 1:
                 ex.unres(r.router, r.file, decl.line,
                          "router is not included in any app in the indexed code; router-level dependencies "
-                         "and middleware cannot be known", "router_not_included", r.function)
+                         "and middleware cannot be known", "router_not_included", (r.file, r.function))
             for inc in incs:
-                ref = _Ref(f"{inc.parent[1]}.include_router", inc.file, inc.line, "helper", f"includes router '{r.router}' of {r.file}", 1, r.function)
+                ref = _Ref(f"{inc.parent[1]}.include_router", inc.file, inc.line, "helper", f"includes router '{r.router}' of {r.file}", 1, (r.file, r.function))
                 ex.add(inc.file, f"include_router@{inc.line}", "entrypoint", inc.line, inc.end_line,
                        f"includes router '{r.router}' of {r.file} into '{inc.parent[1]}'", 1, ref)
             for nfile, nvar in nodes:
                 ndecl = index.modules[nfile].routers.get(nvar)
                 if ndecl and ndecl.kind == "FastAPI":
-                    ref = _Ref(nvar, nfile, ndecl.line, "helper", "application object", 1, r.function)
+                    ref = _Ref(nvar, nfile, ndecl.line, "helper", "application object", 1, (r.file, r.function))
                     ex.add(nfile, f"{nvar}@{ndecl.line}", "entrypoint", ndecl.line, ndecl.end_line, "application object", 1, ref)
                     for mw in index.modules[nfile].middleware:
                         if mw.target == nvar:
-                            mref = _Ref(mw.expr, nfile, mw.line, "middleware", f"{mw.how} on {nvar}", 1, r.function)
+                            mref = _Ref(mw.expr, nfile, mw.line, "middleware", f"{mw.how} on {nvar}", 1, (r.file, r.function))
                             ex.add(nfile, f"middleware@{mw.line}", "entrypoint", mw.line, mw.end_line,
                                    "application middleware registration", 1, mref)
                             seeds.append(mref)
     ex.run(seeds)
+    ex.attribute_routes(routes)
 
     items = sorted(ex.items.values(), key=lambda i: (i.depth, i.file, i.start_line))
     files_read = [FileRead(path=p, reason="changed file", lines=index.texts[p].count("\n") + 1,

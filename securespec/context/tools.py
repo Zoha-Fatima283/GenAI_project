@@ -12,7 +12,7 @@ from securespec.context.models import ContextBundle, FileRead, SearchRecord
 from securespec.context.repo_index import RepoIndex
 from securespec.context.sources import FileSource, PathError, norm_path
 
-AGENT_READ_BUDGET = 40_000      # characters the agent may pull in through get_file / get_slice / resolve_dependency
+AGENT_READ_BUDGET = 20_000      # characters the agent may pull in through get_file / get_slice / resolve_dependency
 MAX_SLICE_LINES = 200
 MAX_FILE_CHARS = 20_000
 MAX_LOG = 500

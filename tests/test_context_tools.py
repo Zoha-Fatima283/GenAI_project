@@ -165,3 +165,17 @@ def test_render_code_has_headers_and_real_line_numbers(ctx):
     assert "### CHANGED FILE app/routers/invoices.py" in out
     assert "### CONTEXT app/deps.py:21-26 get_current_user" in out
     assert "  21| def get_current_user(" in out
+
+
+def test_agent_read_budget_is_20k_and_per_context(tmp_path):
+    from securespec.context.tools import AGENT_READ_BUDGET
+    assert AGENT_READ_BUDGET == 20_000
+    (tmp_path / "a.py").write_text("x = 1\n")
+    (tmp_path / "f1.py").write_text("y = 1\n" * 2000)       # 12,000 characters
+    (tmp_path / "f2.py").write_text("z = 1\n" * 2000)
+    c = build_context(LocalDirSource(tmp_path), [ChangedFile(path="a.py")])
+    c.get_file("f1.py")
+    with pytest.raises(ToolError, match="budget"):
+        c.get_file("f2.py")                                  # 12,000 + 12,000 > 20,000
+    c2 = build_context(LocalDirSource(tmp_path), [ChangedFile(path="a.py")])
+    assert c2.get_file("f2.py")                              # a fresh context has a fresh budget

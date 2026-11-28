@@ -91,14 +91,18 @@ class Unresolved(BaseModel):
 
     Every entry is a place where a deciding control (authentication, ownership check, validation)
     could live. The verification agent must put it in missing_context and must not return
-    Satisfied when the deciding control could be inside it.
+    Satisfied when the deciding control could be inside it. To decide whether an entry matters for
+    the route being verified, test membership in `affects_routes`, NOT `referenced_by` (that is only
+    the immediate referrer, which may be a helper two levels below the route).
     """
     name: str                       # the symbol or expression as written, e.g. "get_current_user"
     file: str                       # file in which it is WRITTEN (where it is defined is, by definition, unknown)
     line: int
     reason: str                     # human-readable cause
     kind: UnresolvedKind = "other"  # machine-readable cause
-    referenced_by: Optional[str] = None   # route or function that depends on it, e.g. "read_invoice"
+    referenced_by: Optional[str] = None   # the function that directly refers to it, e.g. "get_user"
+    affects_routes: List[str] = []        # every route whose result depends on it, directly or through helpers and
+                                          # dependencies, as "<file>::<function>" (same as RouteInfo.file + function)
 
     def describe(self) -> str:
         """One line for VerificationResult.missing_context."""

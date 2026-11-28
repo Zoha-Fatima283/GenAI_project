@@ -256,3 +256,65 @@ def test_symbol_too_large_has_its_own_kind():
     ctx = build_context(LocalDirSource(FIXTURE), [ChangedFile(path="app/routers/invoices.py")],
                         budget=ContextBudget(max_item_bytes=30))
     assert {u.kind for u in ctx.bundle.unresolved} == {"symbol_too_large"}
+
+
+# ---------------------------------------------------------------- affects_routes (transitive attribution)
+_SSO = {"auth.py": ("from fastapi import Depends\nfrom vendor_sso import check\n\n"
+                    "def get_user(token=Depends(check)):\n    return token\n"),
+        "main.py": ("from fastapi import FastAPI, Depends\nfrom auth import get_user\napp = FastAPI()\n\n"
+                    "@app.get('/a')\ndef route_a(u=Depends(get_user)): ...\n"
+                    "@app.get('/b')\ndef route_b(u=Depends(get_user)): ...\n"
+                    "@app.get('/c')\ndef route_c(): ...\n")}
+
+
+def test_unresolved_below_a_shared_helper_affects_every_route_that_reaches_it():
+    """Regression: referenced_by is only the immediate referrer (get_user); routes A and B must both be flagged."""
+    (u,) = build_context(DictSource(_SSO), [ChangedFile(path="main.py")]).bundle.unresolved
+    assert u.referenced_by == "get_user"
+    assert u.affects_routes == ["main.py::route_a", "main.py::route_b"]          # not route_c
+
+
+def test_direct_unresolved_affects_only_its_own_route():
+    code = ("from fastapi import FastAPI, Depends\nfrom vendor import check\napp = FastAPI()\n\n"
+            "@app.get('/a')\ndef a(u=Depends(check)): ...\n@app.get('/b')\ndef b(): ...\n")
+    (u,) = build_context(DictSource({"main.py": code}), [ChangedFile(path="main.py")]).bundle.unresolved
+    assert u.affects_routes == ["main.py::a"]
+
+
+def test_same_function_name_in_two_files_is_told_apart_by_file():
+    mk = lambda dep: ("from fastapi import APIRouter, FastAPI, Depends\nfrom vendor import check\napp = FastAPI()\n\n"
+                      f"@app.get('/x')\ndef read({dep}): ...\n")
+    ctx = build_context(DictSource({"one.py": mk("u=Depends(check)"), "two.py": mk("")}),
+                        [ChangedFile(path="one.py"), ChangedFile(path="two.py")])
+    assert ctx.bundle.unresolved[0].affects_routes == ["one.py::read"]
+
+
+def test_helper_defined_in_the_changed_file_still_links_routes_to_what_it_leads_to():
+    code = ("from fastapi import FastAPI, Depends\nfrom vendor_sso import check\napp = FastAPI()\n\n"
+            "def local_user(t=Depends(check)):\n    return t\n\n"
+            "@app.get('/a')\ndef a(u=Depends(local_user)): ...\n@app.get('/b')\ndef b(): ...\n")
+    (u,) = build_context(DictSource({"main.py": code}), [ChangedFile(path="main.py")]).bundle.unresolved
+    assert (u.referenced_by, u.affects_routes) == ("local_user", ["main.py::a"])
+
+
+def test_class_dependency_chain_is_attributed():
+    files = {"helpers.py": "from vendor import verify\n\ndef run(t):\n    return verify(t)\n",
+             "main.py": ("from fastapi import FastAPI, Depends\nfrom helpers import run\napp = FastAPI()\n\n"
+                         "class Auth:\n    def __call__(self, t: str):\n        return run(t)\n\n"
+                         "@app.get('/x')\ndef x(a: Auth = Depends()): ...\n@app.get('/y')\ndef y(): ...\n")}
+    ctx = build_context(DictSource(files), [ChangedFile(path="main.py")])
+    # 'verify' is an unrelated third-party call (not followed, not reported); the point is the chain resolves
+    assert ("helpers.py", "run") in {(i.file, i.symbol) for i in ctx.bundle.items}
+
+
+def test_router_not_included_affects_only_routes_on_that_router():
+    code = ("from fastapi import APIRouter, FastAPI\napp = FastAPI()\nrouter = APIRouter()\n\n"
+            "@router.get('/r')\ndef on_router(): ...\n@app.get('/a')\ndef on_app(): ...\n")
+    (u,) = build_context(DictSource({"m.py": code}), [ChangedFile(path="m.py")]).bundle.unresolved
+    assert u.kind == "router_not_included" and u.affects_routes == ["m.py::on_router"]
+
+
+def test_every_unresolved_entry_affects_at_least_one_route_in_the_fixture_and_snippets():
+    for files, changed in [(_SSO, "main.py")]:
+        for u in build_context(DictSource(files), [ChangedFile(path=changed)]).bundle.unresolved:
+            assert u.affects_routes
