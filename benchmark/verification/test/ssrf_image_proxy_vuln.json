@@ -1,0 +1,29 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "ssrf_image_proxy_vuln",
+ "pair": "ssrf_image_proxy",
+ "kind": "complete",
+ "category": "Server-side request forgery",
+ "mode": "multi",
+ "feature_description": "An endpoint that fetches an image from a URL and returns its size, so the browser does not contact the image host",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, HTTPException\n\nfrom app.auth import get_current_user\nfrom app.fetcher import fetch_image\n\napp = FastAPI()\n\n\n@app.get(\"/proxy\")\ndef proxy(url: str, user=Depends(get_current_user)):\n    try:\n        response = fetch_image(url)\n    except PermissionError:\n        raise HTTPException(status_code=400, detail=\"image host not allowed\")\n    return {\"status\": response.status_code, \"bytes\": len(response.content)}\n",
+  "app/fetcher.py": "import httpx\n\n\ndef fetch_image(url: str):\n    return httpx.get(url, timeout=5)\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/fetcher.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.3.6",
+   "truth": "Violated",
+   "why": "the fetcher requests whatever URL it is given; the route's PermissionError handler can never fire"
+  }
+ ],
+ "note": ""
+}

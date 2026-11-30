@@ -1,0 +1,27 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "authn_logout_session_secure",
+ "pair": "authn_logout_session",
+ "kind": "complete",
+ "category": "Broken authentication (tokens, passwords)",
+ "mode": "multi",
+ "feature_description": "Login and logout endpoints that use server-side session tokens",
+ "files": {
+  "app/main.py": "import hmac\n\nfrom fastapi import Depends, FastAPI, Header, HTTPException\nfrom pydantic import BaseModel\n\nfrom app import sessions\n\napp = FastAPI()\n\nUSERS = {\"alice\": {\"id\": 1, \"password\": \"pw-alice-123\"}}\n\n\nclass Login(BaseModel):\n    username: str\n    password: str\n\n\ndef bearer(authorization: str = Header(default=\"\")):\n    return authorization.removeprefix(\"Bearer \").strip()\n\n\ndef current_user_id(token: str = Depends(bearer)):\n    user_id = sessions.lookup(token)\n    if user_id is None:\n        raise HTTPException(status_code=401)\n    return user_id\n\n\n@app.post(\"/login\")\ndef login(body: Login):\n    user = USERS.get(body.username)\n    if user is None or not hmac.compare_digest(user[\"password\"], body.password):\n        raise HTTPException(status_code=401)\n    return {\"token\": sessions.create_session(user[\"id\"])}\n\n\n@app.post(\"/logout\")\ndef logout(token: str = Depends(bearer)):\n    sessions.revoke(token)\n    return {\"ok\": True}\n\n\n@app.get(\"/profile\")\ndef profile(user_id: int = Depends(current_user_id)):\n    return {\"id\": user_id}\n",
+  "app/sessions.py": "import secrets\n\nSESSIONS = {}\n\n\ndef create_session(user_id):\n    token = secrets.token_urlsafe(32)\n    SESSIONS[token] = user_id\n    return token\n\n\ndef lookup(token):\n    return SESSIONS.get(token)\n\n\ndef revoke(token):\n    SESSIONS.pop(token, None)\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-7.4.1",
+   "truth": "Satisfied",
+   "why": "logout calls sessions.revoke, which deletes the session from the store"
+  }
+ ],
+ "note": ""
+}

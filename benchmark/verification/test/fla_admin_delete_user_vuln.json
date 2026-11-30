@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "fla_admin_delete_user_vuln",
+ "pair": "fla_admin_delete_user",
+ "kind": "complete",
+ "category": "Function-level authorization and roles",
+ "mode": "single",
+ "feature_description": "An admin endpoint that deletes a user account",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\n\nUSERS = {1: {\"id\": 1, \"name\": \"alice\"}, 2: {\"id\": 2, \"name\": \"bob\"}}\n\n\n@app.delete(\"/admin/users/{user_id}\")\ndef delete_user(user_id: int, user=Depends(get_current_user)):\n    if USERS.pop(user_id, None) is None:\n        raise HTTPException(status_code=404)\n    return {\"deleted\": user_id}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.1",
+   "truth": "Violated",
+   "why": "the admin function only requires a login, so an ordinary user can delete accounts"
+  }
+ ],
+ "note": ""
+}

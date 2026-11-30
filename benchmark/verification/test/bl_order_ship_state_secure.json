@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "bl_order_ship_state_secure",
+ "pair": "bl_order_ship_state",
+ "kind": "complete",
+ "category": "Business-logic state validation",
+ "mode": "single",
+ "feature_description": "Endpoints to pay for an order and to ship it, where an order may only be shipped after it is paid",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\n\nORDERS = {\n    1: {\"id\": 1, \"owner_id\": 1, \"status\": \"created\"},\n    2: {\"id\": 2, \"owner_id\": 1, \"status\": \"paid\"},\n}\n\n\n@app.post(\"/orders/{order_id}/pay\")\ndef pay(order_id: int, user=Depends(get_current_user)):\n    order = ORDERS.get(order_id)\n    if order is None or order[\"owner_id\"] != user[\"id\"]:\n        raise HTTPException(status_code=404)\n    order[\"status\"] = \"paid\"\n    return order\n\n\n@app.post(\"/orders/{order_id}/ship\")\ndef ship(order_id: int, user=Depends(get_current_user)):\n    if user[\"role\"] != \"admin\":\n        raise HTTPException(status_code=403)\n    order = ORDERS.get(order_id)\n    if order is None:\n        raise HTTPException(status_code=404)\n    if order[\"status\"] != \"paid\":\n        raise HTTPException(status_code=409, detail=\"order is not paid\")\n    order[\"status\"] = \"shipped\"\n    return order\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-2.3.1",
+   "truth": "Satisfied",
+   "why": "ship requires the status to be paid before it moves the order to shipped"
+  }
+ ],
+ "note": ""
+}

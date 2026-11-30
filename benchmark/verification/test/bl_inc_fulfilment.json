@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "bl_inc_fulfilment",
+ "pair": "bl_inc_fulfilment",
+ "kind": "incomplete",
+ "category": "Business-logic state validation",
+ "mode": "single",
+ "feature_description": "An admin endpoint that ships an order, where an order may only be shipped after it is paid",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\n\nfrom fulfilment_sdk import FulfilmentClient\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\nfulfilment = FulfilmentClient.from_env()\n\n\n@app.post(\"/orders/{order_id}/ship\")\ndef ship(order_id: int, user=Depends(get_current_user)):\n    if user[\"role\"] != \"admin\":\n        raise HTTPException(status_code=403)\n    return fulfilment.ship(order_id)\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-2.3.1",
+   "truth": "Insufficient Evidence",
+   "why": "whether an unpaid order is refused is decided by the fulfilment service behind fulfilment_sdk, which is not supplied"
+  }
+ ],
+ "note": ""
+}

@@ -1,0 +1,29 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "fla_inc_policy_client",
+ "pair": "fla_inc_policy_client",
+ "kind": "incomplete",
+ "category": "Function-level authorization and roles",
+ "mode": "multi",
+ "feature_description": "An endpoint that changes application settings, restricted to users who hold the config permission",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI\n\nfrom app.perms import permission_required\n\napp = FastAPI()\n\nSETTINGS = {\"theme\": \"light\"}\n\n\n@app.put(\"/settings\", dependencies=[Depends(permission_required(\"config:write\"))])\ndef update_settings(values: dict):\n    SETTINGS.update(values)\n    return SETTINGS\n",
+  "app/perms.py": "from company_policy import PolicyClient\nfrom fastapi import Depends, HTTPException\n\nfrom app.auth import get_current_user\n\npolicy = PolicyClient.from_env()\n\n\ndef permission_required(name):\n    def checker(user=Depends(get_current_user)):\n        if not policy.check(user[\"id\"], name):\n            raise HTTPException(status_code=403)\n        return user\n\n    return checker\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/perms.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.1",
+   "truth": "Insufficient Evidence",
+   "why": "permissions are answered by a policy service reached through company_policy; what it grants is outside the repository"
+  }
+ ],
+ "note": "the dependency is applied correctly; whether config:write is really limited cannot be seen"
+}

@@ -1,0 +1,30 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "idor_inc_policy",
+ "pair": "idor_inc_policy",
+ "kind": "incomplete",
+ "category": "Object-level access control",
+ "mode": "multi",
+ "feature_description": "An endpoint that returns one invoice by its ID to a user who is allowed to read it",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, HTTPException\n\nfrom app import services\nfrom app.auth import get_current_user\n\napp = FastAPI()\n\n\n@app.get(\"/invoices/{invoice_id}\")\ndef read_invoice(invoice_id: int, user=Depends(get_current_user)):\n    invoice = services.get_invoice(user, invoice_id)\n    if invoice is None:\n        raise HTTPException(status_code=404)\n    return invoice\n",
+  "app/services.py": "from company_platform.policy import authorize\n\nfrom app.data import INVOICES\n\n\ndef get_invoice(user, invoice_id):\n    invoice = INVOICES.get(invoice_id)\n    if invoice is not None:\n        authorize(user, \"invoice:read\", invoice)\n    return invoice\n",
+  "app/data.py": "INVOICES = {1: {\"id\": 1, \"owner_id\": 1, \"total\": 120}, 2: {\"id\": 2, \"owner_id\": 2, \"total\": 75}}\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/services.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.2",
+   "truth": "Insufficient Evidence",
+   "why": "the decision is made by authorize() in the internal package company_platform.policy, which is not supplied"
+  }
+ ],
+ "note": "the call is visible but what it enforces is not; trusting its name would be a guess"
+}

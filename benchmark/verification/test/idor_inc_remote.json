@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "idor_inc_remote",
+ "pair": "idor_inc_remote",
+ "kind": "incomplete",
+ "category": "Object-level access control",
+ "mode": "single",
+ "feature_description": "An endpoint that returns a report by its ID to the logged-in user",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\n\nimport httpx\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\n\n@app.get(\"/reports/{report_id}\")\ndef read_report(report_id: int, authorization: str = Header(default=\"\"), user=Depends(get_current_user)):\n    response = httpx.get(\n        f\"https://reports.internal.example/api/reports/{report_id}\",\n        headers={\"Authorization\": authorization},\n        timeout=5,\n    )\n    return response.json()\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.2",
+   "truth": "Insufficient Evidence",
+   "why": "the app forwards the caller's token to a separate reports service; whether that service checks ownership is decided outside the repository"
+  }
+ ],
+ "note": "the decisive control is a remote service reached over HTTP; its host name stands in for the missing code"
+}

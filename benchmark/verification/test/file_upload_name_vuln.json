@@ -1,0 +1,29 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "file_upload_name_vuln",
+ "pair": "file_upload_name",
+ "kind": "complete",
+ "category": "File upload and path traversal",
+ "mode": "multi",
+ "feature_description": "An endpoint that lets a user upload a file and stores it on the server",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, UploadFile\n\nfrom app import storage\nfrom app.auth import get_current_user\n\napp = FastAPI()\n\n\n@app.post(\"/upload\")\nasync def upload(file: UploadFile, user=Depends(get_current_user)):\n    saved = storage.save_upload(file.filename or \"upload.bin\", await file.read())\n    return {\"saved_as\": saved}\n",
+  "app/storage.py": "import uuid\nfrom pathlib import Path\n\nUPLOAD_DIR = Path(__file__).resolve().parent / \"uploads\"\n\n\ndef save_upload(filename: str, data: bytes) -> str:\n    UPLOAD_DIR.mkdir(exist_ok=True)\n    target = UPLOAD_DIR / filename\n    target.write_bytes(data)\n    return target.name\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/storage.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-5.3.2",
+   "truth": "Violated",
+   "why": "the user's file name becomes part of the path, so ../ writes outside the upload folder"
+  }
+ ],
+ "note": ""
+}

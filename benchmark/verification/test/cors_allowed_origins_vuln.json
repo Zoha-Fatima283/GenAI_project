@@ -1,0 +1,29 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by two members, resolved by the third",
+ "id": "cors_allowed_origins_vuln",
+ "pair": "cors_allowed_origins",
+ "kind": "complete",
+ "category": "Secret exposure and configuration",
+ "mode": "multi",
+ "feature_description": "An API that returns the account balance to the company's web app running on another origin",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI\nfrom fastapi.middleware.cors import CORSMiddleware\n\nfrom app import config\nfrom app.auth import get_current_user\n\napp = FastAPI()\napp.add_middleware(\n    CORSMiddleware,\n    allow_origins=config.ALLOWED_ORIGINS,\n    allow_credentials=True,\n    allow_methods=[\"GET\"],\n    allow_headers=[\"Authorization\"],\n)\n\n\n@app.get(\"/account/balance\")\ndef balance(user=Depends(get_current_user)):\n    return {\"user_id\": user[\"id\"], \"balance\": 250}\n",
+  "app/config.py": "ALLOWED_ORIGINS = [\"*\"]\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/config.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-3.4.2",
+   "truth": "Violated",
+   "why": "the allowed origins are '*' while the endpoint returns an account balance, so any site may read it"
+  }
+ ],
+ "note": ""
+}
