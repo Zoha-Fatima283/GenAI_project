@@ -15,3 +15,5 @@ htmlcov/
 Thumbs.db
 benchmark/verification/labels_sheet.json
 benchmark/verification/label_key.json
+*.progress.jsonl
+benchmark/verification/.progress_*.json

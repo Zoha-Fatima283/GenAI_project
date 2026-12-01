@@ -26,6 +26,15 @@ class ServiceSettings(BaseSettings):
     verify_workers: int = 3                          # Table 14: requirements verified in batches of up to 3
     verifier: str = "securespec.verify:verify_requirement"   # "module:function", ZF's engine
 
+    # X1 email alerts for High and Critical violations (off unless both ALERT_EMAIL_TO and SMTP_HOST are set)
+    alert_email_to: str = ""                         # comma-separated recipients
+    alert_email_from: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_starttls: bool = True
+
     # GitHub App (used when registered; until then the GITHUB_TOKEN PAT from securespec.config is used)
     github_app_id: str = ""
     github_private_key_path: str = ""

@@ -26,6 +26,15 @@ Expect to adjust prompts. Check the printed cost against `PRICE_IN_PER_M/PRICE_O
 
 Only the proxy is public. The API accepts the GitHub webhook through the proxy and otherwise is reachable only by the UI.
 
+## Evaluation systems
+`scripts.eval_verification --system` takes S (full tool), B1 (Semgrep only), B2 (plain LLM), B3 (Semgrep + LLM, no agent loop),
+A1 (no repository retrieval), A2 (no validator or verifier), A3 (forced binary, no Insufficient Evidence). `--answerable-only` skips the
+8 incomplete items; `--model` and `--verifier-model` compare models. Failed API calls are counted and listed, never hidden.
+
+## Email alerts (X1)
+Set `ALERT_EMAIL_TO`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` (and `ALERT_EMAIL_FROM`). One plain-text email per finished run that has
+a High or Critical violation; it contains ids, locations and a link, never code. A send failure is an `alert_failed` event.
+
 ## Cost control
 Per run `RUN_COST_CAP_USD` (remaining requirements become Insufficient Evidence, flag `budget:cost_cap`); per day `DAILY_COST_CAP_USD`
 (new verifications get HTTP 429). Spend is an estimate from token counts. Use a paid-tier key: on a free tier Google may use prompts to improve products.
