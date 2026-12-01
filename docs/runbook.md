@@ -7,7 +7,7 @@ docker compose up --build       # db, redis, api (8000), worker, ui (8501), all 
 ```
 Open http://127.0.0.1:8501. Without Docker: `pip install -r requirements-dev.txt`, `python -m pytest -q` (no key needed).
 
-## First live checks (nothing here has been run yet)
+## First live checks
 ```powershell
 python -m scripts.check_env                                      # which settings are missing (never prints values)
 python -m scripts.check_gemini                                   # does the key work, which models exist
@@ -46,3 +46,20 @@ Per run `RUN_COST_CAP_USD` (remaining requirements become Insufficient Evidence,
 - **Stuck run:** `GET /runs/{id}/events`; the verification deadline is `RUN_TIMEOUT_S`.
 - **Delete a user's data:** `DELETE /runs/{id}` (pasted code is already removed when a run ends).
 - **Containers up but requests fail:** `GET /health` says the process is alive; `GET /ready` also needs the database. A 503 from `/ready` means the database is unreachable (the response never shows why; read the API log).
+
+## Live work that still needs your key and your machine (in this order)
+Run one configuration at a time with `--pause 15` (free tier). Pass the models explicitly and keep them identical across systems. Never commit `.env`.
+```powershell
+$M = "--model gemini-3.5-flash-lite --verifier-model gemini-3.1-flash-lite"
+# 1. finish S run 1 (2 API-error rows)
+python -m scripts.eval_verification --split test --system S --resume --pause 15 $M.Split() --write docs/results_verification_test_s_run1.md
+# 2. the other configurations, one run each
+foreach ($s in "B2","B3","A1","A2","A3") { python -m scripts.eval_verification --split test --system $s --pause 15 $M.Split() --write docs/results_verification_test_$($s.ToLower()).md }
+# 3. the 52-item binary comparison
+foreach ($s in "S","B1","B2") { python -m scripts.eval_verification --split test --system $s --answerable-only --pause 15 $M.Split() --write docs/results_verification_test_$($s.ToLower())_answerable.md }
+# 4. derivation (needs the key; AI-labelled gold, see benchmark/derivation/README.md)
+python -m scripts.eval_derivation --errors --write docs/results_derivation.md
+# 5. prompt injection against the real models
+python -m scripts.run_injection_live --pause 15 --write docs/results_injection_live.md
+```
+A second run of the same system without `--resume` refuses to overwrite a checkpoint. Update `docs/results_index.md` after each run. Decision v2 (inert-evidence check) is what you will be running; the older S run 1 numbers are v1, so report them as separate configurations.
