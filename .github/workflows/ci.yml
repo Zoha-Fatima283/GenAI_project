@@ -23,7 +23,7 @@ jobs:
           /opt/semgrep/bin/pip install -r requirements-semgrep.txt
           echo "SEMGREP_BIN=/opt/semgrep/bin/semgrep" >> "$GITHUB_ENV"
       - name: Lint
-        run: ruff check securespec tests
+        run: ruff check securespec tests scripts migrations benchmark
       - name: Semgrep rule tests (every rule has positive and negative fixtures)
         run: /opt/semgrep/bin/semgrep --test --metrics=off securespec/verify/rules
       - name: Unit tests (no API key, no network)

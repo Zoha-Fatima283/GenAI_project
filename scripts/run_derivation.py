@@ -4,7 +4,6 @@
     python -m scripts.run_derivation "..." --rerank --json out.json
 """
 import argparse
-import json
 from pathlib import Path
 
 from securespec.pipeline import derive_requirements

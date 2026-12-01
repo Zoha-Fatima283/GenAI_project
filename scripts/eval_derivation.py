@@ -17,8 +17,7 @@ from securespec.capabilities import extract_capabilities
 from securespec.classify import classify_candidates
 from securespec.derive import default_retriever, derive_candidates
 from securespec.judge import JudgeResult, judge_candidates
-from securespec.metrics import (citation_correctness, class_accuracy, item_f1, prf,
-                                recall_at_k, set_counts, valid_id_rate)
+from securespec.metrics import citation_correctness, class_accuracy, item_f1, prf, recall_at_k, set_counts, valid_id_rate
 from securespec.schemas import ReqClass
 
 GOLD = Path("benchmark/derivation/descriptions.json")
