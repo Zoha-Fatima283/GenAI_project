@@ -17,3 +17,7 @@ benchmark/verification/labels_sheet.json
 benchmark/verification/label_key.json
 *.progress.jsonl
 benchmark/verification/.progress_*.json
+# usability study: organiser-only answer key and generated build
+usability_build/
+usability/answer_key.md
+usability/data_*.csv
