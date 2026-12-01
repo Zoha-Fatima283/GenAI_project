@@ -9,7 +9,7 @@ Safety rules beyond Table 8 (all fail towards Insufficient Evidence, never towar
 """
 from securespec.context.tools import RepoContext
 from securespec.schemas import DerivedRequirement, EvidenceSpan, Source, Verdict, VerificationResult
-from securespec.verify.evidence import blockers, validate_spans
+from securespec.verify.evidence import blockers, inert_evidence, validate_spans
 from securespec.verify.invariants import DECIDED_FLAG
 from securespec.verify.types import AgentClaim, StaticFinding, StaticResult
 
@@ -63,6 +63,10 @@ def decide(req: DerivedRequirement, claim: AgentClaim | None, static: StaticResu
     claim_why: str | None = "no_claim"
     if claim is not None and claim.verdict != Verdict.INSUFFICIENT:
         claim_spans, claim_why = validate_spans(ctx, claim.evidence)
+        if claim_why is None and claim.verdict == Verdict.SATISFIED:                  # decision v2: dead/unreachable code proves nothing
+            inert = inert_evidence(ctx, claim_spans)
+            if inert:
+                claim_spans, claim_why = [], f"inert_evidence:{inert}"
 
     llm_violation = (claim is not None and claim.verdict == Verdict.VIOLATED and claim_why is None
                      and claim.verifier_agrees)

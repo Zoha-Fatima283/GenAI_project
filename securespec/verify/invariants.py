@@ -3,9 +3,9 @@ It does not trust the verifier: evidence is re-validated against the real code a
 deciding control could sit in unread code."""
 from securespec.context.tools import RepoContext
 from securespec.schemas import Source, Verdict, VerificationResult
-from securespec.verify.evidence import blockers, validate_spans
+from securespec.verify.evidence import blockers, inert_evidence, validate_spans
 
-DECIDED_FLAG = "decided:v1"
+DECIDED_FLAG = "decided:v2"   # v1 = measured run S-1; v2 adds the inert-evidence check for Satisfied claims
 
 
 def enforce(res: VerificationResult, ctx: RepoContext) -> VerificationResult:
@@ -14,7 +14,11 @@ def enforce(res: VerificationResult, ctx: RepoContext) -> VerificationResult:
     out = res.model_copy(deep=True)
     _, why = validate_spans(ctx, out.evidence)
     reason = f"downgraded:invalid_evidence:{why}" if why else None
-    if reason is None and out.verdict == Verdict.SATISFIED and DECIDED_FLAG not in out.flags:
+    if reason is None and out.verdict == Verdict.SATISFIED:
+        inert = inert_evidence(ctx, out.evidence)
+        if inert:
+            reason = f"downgraded:inert_evidence:{inert}"
+    if reason is None and out.verdict == Verdict.SATISFIED and not any(f.startswith("decided:") for f in out.flags):
         b = blockers(ctx, None)
         if b:
             reason = "downgraded:unread_code_could_hold_the_control"

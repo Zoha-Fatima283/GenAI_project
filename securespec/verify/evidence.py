@@ -117,3 +117,116 @@ def blockers(ctx: RepoContext, route_id: str | None) -> list[str]:
     if not known and not b.routes:
         out.append("no route was found in the changed code, so the scope of the check is unknown")
     return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Inert evidence (decision v2). A Satisfied claim must cite code that can actually run and guard the route. Code that is
+# provably dead (`if False:`), unreachable (after `return`/`raise`), a guard whose body does nothing (`if bad: pass`),
+# or a module-level function that nothing references is NOT evidence of a control, even though it is real executable code.
+# Purely structural and conservative: it only ever turns a Satisfied claim into Insufficient Evidence. It cannot prove that
+# live code is *correct* (e.g. a comment claiming a check next to an unrelated call): that stays with the independent verifier.
+_TERMINAL = (ast.Return, ast.Raise, ast.Continue, ast.Break)
+
+
+def _never_true(test: ast.expr) -> bool:
+    if isinstance(test, ast.Constant):
+        return not test.value
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And):
+        return any(_never_true(v) for v in test.values)
+    if isinstance(test, ast.BoolOp) and isinstance(test.op, ast.Or):
+        return all(_never_true(v) for v in test.values)
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not) and isinstance(test.operand, ast.Constant):
+        return bool(test.operand.value)
+    return False
+
+
+def _always_true(test: ast.expr) -> bool:
+    return isinstance(test, ast.Constant) and bool(test.value)
+
+
+def _does_nothing(body: list[ast.stmt]) -> bool:
+    return all(isinstance(x, ast.Pass) or (isinstance(x, ast.Expr) and isinstance(x.value, ast.Constant)) for x in body)
+
+
+def _block_of(parent: ast.AST, node: ast.stmt) -> tuple[str, list[ast.stmt]] | None:
+    for field in ("body", "orelse", "finalbody"):
+        block = getattr(parent, field, None)
+        if isinstance(block, list) and any(x is node for x in block):
+            return field, block
+    return None
+
+
+def _references(ctx: RepoContext, name: str, own_def: ast.AST) -> bool:
+    own = {id(n) for n in ast.walk(own_def)}
+    for path in ctx.bundle.analysed:
+        text = ctx._text(path)
+        if not text:
+            return True                                    # cannot read it: cannot prove the function is unused
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return True
+        for n in ast.walk(tree):
+            if id(n) in own:
+                continue
+            if (isinstance(n, ast.Name) and n.id == name) or (isinstance(n, ast.Attribute) and n.attr == name):
+                return True
+            if isinstance(n, ast.alias) and name in (n.name, n.asname):
+                return True
+    return False
+
+
+def inert_reason(ctx: RepoContext, span: EvidenceSpan) -> str | None:
+    """A short reason if the cited lines are provably inert code, otherwise None. Fails closed on a parse error."""
+    text = ctx._text(span.file)
+    if text is None:
+        return "file_unreadable"
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return "file_not_parseable"
+    parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.stmt):
+            continue
+        if not (node.lineno <= span.end_line and (node.end_lineno or node.lineno) >= span.start_line):
+            continue
+        # a statement that merely CONTAINS the span (an enclosing def/if) is judged through its own children
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.If, ast.While, ast.For, ast.With, ast.Try)) \
+                and node.lineno < span.start_line and (node.end_lineno or 0) >= span.end_line:
+            continue
+        child: ast.AST = node
+        while child in parents:
+            parent = parents[child]
+            if isinstance(parent, (ast.If, ast.While)) and isinstance(child, ast.stmt):
+                where = _block_of(parent, child)
+                if where and where[0] == "body" and _never_true(parent.test):
+                    return "dead_branch"
+                if where and where[0] == "orelse" and isinstance(parent, ast.If) and _always_true(parent.test):
+                    return "dead_branch"
+            if isinstance(child, ast.stmt):
+                where = _block_of(parent, child)
+                if where:
+                    idx = next(i for i, x in enumerate(where[1]) if x is child)
+                    if any(isinstance(x, _TERMINAL) for x in where[1][:idx]):
+                        return "unreachable_code"
+            child = parent
+        if isinstance(node, ast.If) and _does_nothing(node.body) and not node.orelse and span.start_line <= node.lineno:
+            return "guard_does_nothing"
+        if isinstance(node, ast.If) and _never_true(node.test) and span.start_line <= node.lineno <= span.end_line:
+            return "guard_never_true"
+    # the function that holds the cited lines must be reachable from somewhere
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.lineno <= span.start_line <= (node.end_lineno or node.lineno):
+            if isinstance(parents.get(node), ast.Module) and not node.decorator_list and not node.name.startswith("__") \
+                    and not _references(ctx, node.name, node):
+                return "function_never_used"
+    return None
+
+
+def inert_evidence(ctx: RepoContext, spans: list[EvidenceSpan]) -> str | None:
+    for s in spans:
+        why = inert_reason(ctx, s)
+        if why:
+            return why
+    return None
