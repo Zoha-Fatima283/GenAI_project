@@ -21,8 +21,8 @@ class ServiceSettings(BaseSettings):
     semgrep_enabled: bool = True                     # one Semgrep run per verification run; failure degrades to 'not run'
     semgrep_timeout_s: float = 60
     run_cost_cap_usd: float = 1.0                    # per run; when reached, remaining requirements become Insufficient Evidence
-    price_in_per_m: float = 0.50                     # USD per million input tokens (ESTIMATE: set from the current price list)
-    price_out_per_m: float = 3.00                    # USD per million output tokens (ESTIMATE)
+    price_in_per_m: float = 0.30                     # USD per million input tokens (checked 2026-12-01, gemini-3.5-flash-lite, paid tier)
+    price_out_per_m: float = 2.50                    # USD per million output tokens (same source)
     verify_workers: int = 3                          # Table 14: requirements verified in batches of up to 3
     verifier: str = "securespec.verify:verify_requirement"   # "module:function", ZF's engine
 
