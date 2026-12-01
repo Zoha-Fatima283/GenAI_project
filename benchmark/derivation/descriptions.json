@@ -1,0 +1,839 @@
+[
+ {
+  "id": "drv-01",
+  "description": "An endpoint that returns an invoice by its ID to the logged-in customer",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-15.3.1"
+  ],
+  "origin": "verification task idor_invoice",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-02",
+  "description": "An endpoint that lets a user edit the text of one of their notes",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [],
+  "origin": "verification task idor_note_update",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-03",
+  "description": "An endpoint that returns one order by its ID to the customer who placed it",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-15.3.1"
+  ],
+  "origin": "verification task idor_order_store",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-04",
+  "description": "An endpoint that lets a user delete one of their documents",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-16.3.2"
+  ],
+  "origin": "verification task idor_document_delete",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-05",
+  "description": "An endpoint that returns an attachment of a support ticket to the ticket owner or to support staff",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-4.1.1",
+   "v5.0.0-5.4.2"
+  ],
+  "origin": "verification task idor_ticket_attachment",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-06",
+  "description": "An admin endpoint that deletes a user account",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-7.4.2",
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-7.4.5",
+   "v5.0.0-16.3.2"
+  ],
+  "origin": "verification task fla_admin_delete_user",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-07",
+  "description": "An endpoint that exports the revenue report, for managers and admins only",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-16.3.2"
+  ],
+  "origin": "verification task fla_report_export",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-08",
+  "description": "An endpoint that refunds a payment, restricted to support staff and admins",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.2.3",
+   "v5.0.0-2.3.2",
+   "v5.0.0-16.3.2"
+  ],
+  "origin": "verification task fla_payment_refund",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-09",
+  "description": "An endpoint that returns the profile of the user identified by a signed JWT bearer token",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-9.1.1",
+   "v5.0.0-9.1.2",
+   "v5.0.0-9.1.3"
+  ],
+  "gold_recommended": [
+   "v5.0.0-9.2.1",
+   "v5.0.0-9.2.2",
+   "v5.0.0-9.2.3"
+  ],
+  "origin": "verification task authn_jwt_signature",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-10",
+  "description": "An endpoint that returns the current user from a JWT that carries an expiry claim",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-9.1.1",
+   "v5.0.0-9.1.2",
+   "v5.0.0-9.1.3",
+   "v5.0.0-9.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-9.2.2",
+   "v5.0.0-9.2.3"
+  ],
+  "origin": "verification task authn_token_expiry",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-11",
+  "description": "Login and logout endpoints that use server-side session tokens",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-6.3.1",
+   "v5.0.0-7.2.1",
+   "v5.0.0-7.2.2",
+   "v5.0.0-7.2.3",
+   "v5.0.0-7.2.4",
+   "v5.0.0-7.4.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-3.3.1",
+   "v5.0.0-3.3.4",
+   "v5.0.0-7.3.1",
+   "v5.0.0-7.3.2"
+  ],
+  "origin": "verification task authn_logout_session",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-12",
+  "description": "An endpoint that lets a logged-in user change their password",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-6.2.1",
+   "v5.0.0-6.2.2",
+   "v5.0.0-6.2.3",
+   "v5.0.0-6.2.4",
+   "v5.0.0-6.2.5",
+   "v5.0.0-6.2.8"
+  ],
+  "gold_recommended": [
+   "v5.0.0-6.2.9",
+   "v5.0.0-6.2.12",
+   "v5.0.0-7.4.3",
+   "v5.0.0-7.5.1",
+   "v5.0.0-11.4.2"
+  ],
+  "origin": "verification task authn_password_change",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-13",
+  "description": "An endpoint that searches users by name in the database",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.4",
+   "v5.0.0-2.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-15.3.1"
+  ],
+  "origin": "verification task inj_sql_search",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-14",
+  "description": "An endpoint that lists products sorted by a column the caller chooses",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.4",
+   "v5.0.0-2.2.1"
+  ],
+  "gold_recommended": [],
+  "origin": "verification task inj_sql_order_by",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-15",
+  "description": "An endpoint that prints a shipping label by running the label printer command with the customer's name",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.5",
+   "v5.0.0-2.2.1"
+  ],
+  "gold_recommended": [],
+  "origin": "verification task inj_cmd_label",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-16",
+  "description": "An endpoint that evaluates an arithmetic expression sent by the user and returns the result",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.3.2",
+   "v5.0.0-2.2.1"
+  ],
+  "gold_recommended": [],
+  "origin": "verification task inj_eval_calc",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-17",
+  "description": "An endpoint that fetches a web page the user links to and returns a short preview",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-1.3.6",
+   "v5.0.0-2.2.1",
+   "v5.0.0-15.3.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.3.1",
+   "v5.0.0-16.5.2"
+  ],
+  "origin": "verification task ssrf_url_preview",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-18",
+  "description": "An endpoint that registers a webhook URL and sends it a test ping",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-1.3.6",
+   "v5.0.0-2.2.1",
+   "v5.0.0-15.3.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.4.1",
+   "v5.0.0-12.3.2"
+  ],
+  "origin": "verification task ssrf_webhook_register",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-19",
+  "description": "An endpoint that fetches an image from a URL and returns its size, so the browser does not contact the image host",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-1.3.6",
+   "v5.0.0-2.2.1",
+   "v5.0.0-15.3.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-5.2.1",
+   "v5.0.0-15.2.2"
+  ],
+  "origin": "verification task ssrf_image_proxy",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-20",
+  "description": "An endpoint that returns the account balance for the caller's API key",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1",
+   "v5.0.0-14.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-15.3.1",
+   "v5.0.0-16.3.1"
+  ],
+  "origin": "verification task secrets_api_key_query",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-21",
+  "description": "An API that returns the account balance to the company's web app running on another origin",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-3.4.2",
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-3.4.1",
+   "v5.0.0-3.5.1",
+   "v5.0.0-3.5.2"
+  ],
+  "origin": "verification task cors_allowed_origins",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-22",
+  "description": "An endpoint that downloads a stored file by the file name the user passes",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-5.3.2",
+   "v5.0.0-8.2.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-4.1.1",
+   "v5.0.0-5.4.1",
+   "v5.0.0-5.4.2"
+  ],
+  "origin": "verification task file_download_traversal",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-23",
+  "description": "An endpoint that lets a user upload a file and stores it on the server",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-5.2.1",
+   "v5.0.0-5.2.2",
+   "v5.0.0-5.3.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-5.2.3",
+   "v5.0.0-5.3.1",
+   "v5.0.0-5.4.1"
+  ],
+  "origin": "verification task file_upload_name",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-24",
+  "description": "Endpoints to pay for an order and to ship it, where an order may only be shipped after it is paid",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-2.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.3.3",
+   "v5.0.0-2.3.4"
+  ],
+  "origin": "verification task bl_order_ship_state",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-25",
+  "description": "An endpoint that adds an item and a quantity to the shopping cart and returns the cart total",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-2.2.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.2.3",
+   "v5.0.0-2.3.2"
+  ],
+  "origin": "verification task bl_negative_quantity",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-26",
+  "description": "An endpoint for support staff that refunds part or all of a payment",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-2.2.3",
+   "v5.0.0-2.3.2",
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.3.3",
+   "v5.0.0-2.3.4",
+   "v5.0.0-16.3.2"
+  ],
+  "origin": "verification task bl_refund_limit",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-27",
+  "description": "Users can reset a forgotten password by receiving a reset link by email.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-6.2.1",
+   "v5.0.0-6.2.4",
+   "v5.0.0-6.2.5",
+   "v5.0.0-6.2.8"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.3.11",
+   "v5.0.0-2.4.1",
+   "v5.0.0-6.4.1",
+   "v5.0.0-6.4.3",
+   "v5.0.0-11.5.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-28",
+  "description": "Users can sign in with their Google account using OAuth 2.0 and are sent back to the application afterwards.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-7.2.4",
+   "v5.0.0-9.1.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-3.7.2",
+   "v5.0.0-10.1.2",
+   "v5.0.0-10.2.1",
+   "v5.0.0-10.5.1",
+   "v5.0.0-10.5.4"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-29",
+  "description": "A support page lets staff impersonate a customer so they can reproduce a problem the customer reported.",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-7.5.1",
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1",
+   "v5.0.0-16.3.3"
+  ],
+  "gold_recommended": [
+   "v5.0.0-7.2.4",
+   "v5.0.0-7.4.5",
+   "v5.0.0-8.2.3"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-30",
+  "description": "Users can export their order history as a CSV file.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-4.1.1",
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-5.4.2",
+   "v5.0.0-15.3.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-31",
+  "description": "Users can post comments on articles, and the comment text is shown to other readers with basic formatting.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.1",
+   "v5.0.0-1.3.1",
+   "v5.0.0-2.2.1",
+   "v5.0.0-3.2.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.1.2",
+   "v5.0.0-1.3.3",
+   "v5.0.0-3.4.3"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-32",
+  "description": "Users can upload a profile picture that is resized and shown on their public profile.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-5.2.1",
+   "v5.0.0-5.2.2",
+   "v5.0.0-5.3.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.3.4",
+   "v5.0.0-3.4.4",
+   "v5.0.0-4.1.1",
+   "v5.0.0-5.2.3",
+   "v5.0.0-5.4.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-33",
+  "description": "The API issues a personal API key to a user, who then uses it to call the API from scripts.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-14.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-11.5.1",
+   "v5.0.0-15.3.1",
+   "v5.0.0-16.2.5"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-34",
+  "description": "An endpoint receives webhooks from the payment provider and updates the status of the matching order.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-2.2.2",
+   "v5.0.0-2.3.1",
+   "v5.0.0-8.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.3.3",
+   "v5.0.0-11.4.1",
+   "v5.0.0-16.3.4"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-35",
+  "description": "Users can turn on two-factor authentication with an authenticator app and must enter the code when they sign in.",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-6.3.1",
+   "v5.0.0-6.5.1",
+   "v5.0.0-6.5.3",
+   "v5.0.0-6.5.5",
+   "v5.0.0-7.2.4"
+  ],
+  "gold_recommended": [
+   "v5.0.0-6.5.2",
+   "v5.0.0-6.6.2",
+   "v5.0.0-7.5.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-36",
+  "description": "An admin endpoint takes a CSV file of new users and creates the accounts in the database.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.4",
+   "v5.0.0-2.2.1",
+   "v5.0.0-5.2.1",
+   "v5.0.0-5.2.2",
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-5.2.3",
+   "v5.0.0-6.4.1",
+   "v5.0.0-16.3.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-37",
+  "description": "Users can create a public share link for a document so that anyone with the link can open it.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-11.5.1",
+   "v5.0.0-15.3.1",
+   "v5.0.0-16.3.3"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-38",
+  "description": "The application stores each customer's saved payment cards so that checkout is faster next time.",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-8.2.2",
+   "v5.0.0-11.3.1",
+   "v5.0.0-11.3.2",
+   "v5.0.0-11.3.3",
+   "v5.0.0-14.2.1",
+   "v5.0.0-15.3.1",
+   "v5.0.0-16.2.5"
+  ],
+  "gold_recommended": [
+   "v5.0.0-11.2.1",
+   "v5.0.0-11.6.1",
+   "v5.0.0-14.2.3",
+   "v5.0.0-14.2.4"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-39",
+  "description": "Users can invite teammates to their workspace by email and give each of them a role.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.3.11",
+   "v5.0.0-2.4.1",
+   "v5.0.0-8.4.1",
+   "v5.0.0-11.5.1",
+   "v5.0.0-16.3.3"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-40",
+  "description": "Users can delete their account together with all of their data.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-7.4.2",
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-7.5.1",
+   "v5.0.0-14.2.4",
+   "v5.0.0-16.3.3"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-41",
+  "description": "An endpoint lets users search the product catalogue with filters for price and category.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.4",
+   "v5.0.0-2.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.4.1",
+   "v5.0.0-15.3.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-42",
+  "description": "The application records every login attempt and every refused action so that security staff can review them.",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-16.2.1",
+   "v5.0.0-16.2.5",
+   "v5.0.0-16.3.1",
+   "v5.0.0-16.3.2",
+   "v5.0.0-16.3.3",
+   "v5.0.0-16.4.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-16.3.4",
+   "v5.0.0-16.5.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-43",
+  "description": "Users can send private messages to each other, and an unread counter is shown in the navigation bar.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.1",
+   "v5.0.0-2.2.1",
+   "v5.0.0-3.2.2",
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-2.4.1",
+   "v5.0.0-15.3.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-44",
+  "description": "A scheduled job sends a weekly summary email to every subscribed user.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.3.11",
+   "v5.0.0-15.3.1",
+   "v5.0.0-16.3.4"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-45",
+  "description": "The application generates a PDF invoice for an order and lets the customer download it.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-4.1.1",
+   "v5.0.0-8.2.2",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-5.4.2",
+   "v5.0.0-15.3.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-46",
+  "description": "A mobile app signs in once and then uses a refresh token to obtain short-lived access tokens.",
+  "target_level": 2,
+  "gold_mandatory": [
+   "v5.0.0-7.4.1",
+   "v5.0.0-7.4.2",
+   "v5.0.0-9.1.1",
+   "v5.0.0-9.1.2",
+   "v5.0.0-9.2.1",
+   "v5.0.0-10.4.5"
+  ],
+  "gold_recommended": [
+   "v5.0.0-7.3.1",
+   "v5.0.0-7.3.2",
+   "v5.0.0-9.2.2",
+   "v5.0.0-9.2.3",
+   "v5.0.0-10.4.9",
+   "v5.0.0-11.5.1"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-47",
+  "description": "An endpoint accepts a JSON document that describes a form and stores it so that other users can fill it in.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-1.2.1",
+   "v5.0.0-2.2.1",
+   "v5.0.0-2.2.2",
+   "v5.0.0-3.2.2"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.5.2",
+   "v5.0.0-8.2.2",
+   "v5.0.0-15.3.3",
+   "v5.0.0-15.3.5"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-48",
+  "description": "Admins can change the role of any user, including promoting other users to admin.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-8.2.1",
+   "v5.0.0-8.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-7.5.1",
+   "v5.0.0-8.2.3",
+   "v5.0.0-16.3.2",
+   "v5.0.0-16.3.3"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-49",
+  "description": "Users can add an external calendar by entering the address of its feed, which the server downloads every hour.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-2.2.1",
+   "v5.0.0-5.2.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-1.3.6",
+   "v5.0.0-12.3.2",
+   "v5.0.0-15.2.2",
+   "v5.0.0-15.3.2"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ },
+ {
+  "id": "drv-50",
+  "description": "A health endpoint reports to the load balancer whether the database and the cache connections are working.",
+  "target_level": 1,
+  "gold_mandatory": [
+   "v5.0.0-15.3.1"
+  ],
+  "gold_recommended": [
+   "v5.0.0-16.5.1",
+   "v5.0.0-16.5.2"
+  ],
+  "origin": "new",
+  "labelled_by": "AI assistant (Claude); no independent human labeller; no inter-annotator agreement; labelled before any system output was seen"
+ }
+]
