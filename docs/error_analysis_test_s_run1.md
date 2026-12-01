@@ -51,7 +51,7 @@ S got 41 of 60 rows right (accuracy 0.683); the confusion matrix has **19 wrong 
 
 ## What this shows
 
-1. **The two safety directions are visible.** The one false assurance (row 1) is an LLM-reasoning error. The 8 Insufficient-for-Satisfied/Violated rows are mostly the safety net working at a cost: Insufficient Evidence is the system's default under doubt.
+1. **The two safety directions are visible.** The one false assurance (row 1) is an LLM-reasoning error. 11 of the 19 wrong rows are Insufficient Evidence where a definite answer existed (6 truly Satisfied, 5 truly Violated; 2 of those 5 are API errors). That is the cost of the safe default, and it is why accuracy and macro-F1 are low while false assurance is 0.038.
 2. **A context asymmetry explains 5 of 19.** The retriever treats a third-party *middleware* as unread code (rows 5-6) but only notes calls into third-party *packages* (rows 2-4). That is a design choice written in the context notes, not a bug in the code, but it decides outcomes: the three incomplete items that S called Satisfied are exactly the ones where the decisive control sits behind an external package.
 3. **Semgrep and the LLM disagree on safe-but-pattern-matching code** (rows 7-9): the benchmark was built with such traps on purpose.
 4. **Part of the "failure" may be the benchmark.** Row 17 is flagged as borderline in the item itself, and no human labeller has reviewed any label (see `benchmark/verification/README.md`).
