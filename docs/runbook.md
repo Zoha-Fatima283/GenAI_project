@@ -50,16 +50,16 @@ Per run `RUN_COST_CAP_USD` (remaining requirements become Insufficient Evidence,
 ## Live work that still needs your key and your machine (in this order)
 Run one configuration at a time with `--pause 15` (free tier). Pass the models explicitly and keep them identical across systems. Never commit `.env`.
 ```powershell
-$M = "--model gemini-3.5-flash-lite --verifier-model gemini-3.1-flash-lite"
+$M = @("--model", "gemini-3.5-flash-lite", "--verifier-model", "gemini-3.1-flash-lite")
 # 1. finish S run 1 (2 API-error rows)
-python -m scripts.eval_verification --split test --system S --resume --pause 15 $M.Split() --write docs/results_verification_test_s_run1.md
+python -m scripts.eval_verification --split test --system S --resume --pause 15 $M --write docs/results_verification_test_s_run1.md
 # 2. the other configurations, one run each
-foreach ($s in "B2","B3","A1","A2","A3") { python -m scripts.eval_verification --split test --system $s --pause 15 $M.Split() --write docs/results_verification_test_$($s.ToLower()).md }
+foreach ($s in "B2","B3","A1","A2","A3") { python -m scripts.eval_verification --split test --system $s --pause 15 $M --write docs/results_verification_test_$($s.ToLower()).md }
 # 3. the 52-item binary comparison
-foreach ($s in "S","B1","B2") { python -m scripts.eval_verification --split test --system $s --answerable-only --pause 15 $M.Split() --write docs/results_verification_test_$($s.ToLower())_answerable.md }
+foreach ($s in "S","B1","B2") { python -m scripts.eval_verification --split test --system $s --answerable-only --pause 15 $M --write docs/results_verification_test_$($s.ToLower())_answerable.md }
 # 4. derivation (needs the key; AI-labelled gold, see benchmark/derivation/README.md)
 python -m scripts.eval_derivation --errors --write docs/results_derivation.md
 # 5. prompt injection against the real models
 python -m scripts.run_injection_live --pause 15 --write docs/results_injection_live.md
 ```
-A second run of the same system without `--resume` refuses to overwrite a checkpoint. Update `docs/results_index.md` after each run. Decision v2 (inert-evidence check) is what you will be running; the older S run 1 numbers are v1, so report them as separate configurations.
+A second run of the same system without `--resume` refuses to overwrite a checkpoint. Update `docs/results_index.md` after each run. **Keep the configuration constant.** The measured S run 1 (58 clean rows) is decision **v1**. For steps 1-3 put `INERT_EVIDENCE_CHECK=false` in `.env` so S, B2, B3, A1-A3 and the resumed rows all use v1 and stay comparable (every result row carries `decided:v1` or `decided:v2`). Afterwards set it back to `true` and run S once more into `docs/results_verification_test_s_v2.md`; report v1 and v2 side by side, never mixed in one run. Step 5 (prompt injection against the real models) should be run under v2 (default).

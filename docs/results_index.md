@@ -8,6 +8,7 @@ Rule: a number may appear in the README, the paper or a slide only if it is in o
 |---|---|---|---|---|
 | **B1** Semgrep only | measured, 1 run | `results_verification_test_b1.md/.json` | accuracy 0.350, macro-F1 0.354, violation precision 0.700, recall 0.269, false assurance 0.077, unsafe-Satisfied 0.250, abstention 0.700, incomplete recall 1.000, cost 0 | single run |
 | **S** full tool, run 1 (decision v1) | measured, 1 run, 58 of 60 rows clean | `results_verification_test_s_run1.md/.json` | accuracy 0.683, macro-F1 0.624, violation precision 0.833, recall 0.769, false assurance 0.038, unsafe-Satisfied 0.190, abstention 0.250, incomplete recall 0.500, cost 0.141 USD (**understated**) | 2 rows API errors (`agent:model_error`); 49 of 60 rows recovered from a console log after a checkpoint was deleted by mistake: no cost, no flags; cost computed with the old prices (`pricing_check.md`); macro-F1 target 0.80 **not met** |
+| S under decision v2 (`INERT_EVIDENCE_CHECK=true`) | **not run** | | | separate configuration; do not mix with v1 rows |
 | S run 1 re-run of the 2 error rows (`--resume`) | **not done** | | | needs a Gemini key |
 | **B2** one LLM prompt | not run | | | |
 | **B3** | not run | | | |

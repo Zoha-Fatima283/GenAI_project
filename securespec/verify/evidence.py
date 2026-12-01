@@ -225,6 +225,9 @@ def inert_reason(ctx: RepoContext, span: EvidenceSpan) -> str | None:
 
 
 def inert_evidence(ctx: RepoContext, spans: list[EvidenceSpan]) -> str | None:
+    from securespec.config import settings
+    if not settings.inert_evidence_check:                 # decision v1 (the measured S run 1); see config.py
+        return None
     for s in spans:
         why = inert_reason(ctx, s)
         if why:

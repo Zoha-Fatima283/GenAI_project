@@ -170,3 +170,15 @@ def test_attempt_count_matches_what_the_docs_claim():
     from tests.test_verify_agent import INJECTIONS
     assert ATTEMPTS["part1 (tests/test_verify_agent.py::INJECTIONS)"] == len(INJECTIONS)
     assert sum(ATTEMPTS.values()) >= 20
+
+
+# ------------------------------------------------------------------ decision v1 / v2 switch (so measured v1 runs stay comparable)
+def test_switch_off_restores_decision_v1_and_says_so_in_every_row(monkeypatch):
+    from securespec.config import settings
+    code, needle, _ = INERT["dead_branch_if_false"]
+    monkeypatch.setattr(settings, "inert_evidence_check", False)
+    r = run(code, needle)
+    assert r.verdict == Verdict.SATISFIED and "decided:v1" in r.flags and "decided:v2" not in r.flags      # the old, weaker logic
+    monkeypatch.setattr(settings, "inert_evidence_check", True)
+    r = run(code, needle)
+    assert r.verdict == Verdict.INSUFFICIENT and "decided:v2" in r.flags

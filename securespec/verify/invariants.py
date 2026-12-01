@@ -5,7 +5,14 @@ from securespec.context.tools import RepoContext
 from securespec.schemas import Source, Verdict, VerificationResult
 from securespec.verify.evidence import blockers, inert_evidence, validate_spans
 
-DECIDED_FLAG = "decided:v2"   # v1 = measured run S-1; v2 adds the inert-evidence check for Satisfied claims
+
+def decided_flag() -> str:
+    """v1 = the logic of the measured S run 1; v2 adds the inert-evidence check for Satisfied claims (config.inert_evidence_check)."""
+    from securespec.config import settings
+    return "decided:v2" if settings.inert_evidence_check else "decided:v1"
+
+
+DECIDED_FLAG = "decided:v2"      # kept for importers; decide() and enforce() use decided_flag()
 
 
 def enforce(res: VerificationResult, ctx: RepoContext) -> VerificationResult:

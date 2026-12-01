@@ -249,7 +249,7 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 Every number below is in a file listed in `docs/results_index.md`. Nothing here is estimated.
 
 **Done and checked**
-- All planned components (S0 to S7) exist in code. 631 offline tests pass (`python -m pytest -q`); lint is clean for `securespec`, `tests`, `scripts`, `migrations`, `benchmark`.
+- All planned components (S0 to S7) exist in code. 632 offline tests pass (`python -m pytest -q`); lint is clean for `securespec`, `tests`, `scripts`, `migrations`, `benchmark`.
 - A frozen 60-item verification test set (26 vulnerable/secure pairs + 8 incomplete items, hash-manifested) with exploit tests for the complete pairs.
 - Measured on that set (one run each, free-tier models `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`): **B1** (Semgrep only) accuracy 0.350, macro-F1 0.354, false assurance 0.077; **S run 1** accuracy 0.683, macro-F1 0.624, violation precision 0.833, recall 0.769, false assurance 0.038 (1 of 26). 2 of the 60 S rows were API errors; 49 of 60 were recovered from a console log after a checkpoint was deleted by mistake (as recorded by the team; those rows have no cost and no flags). Error analysis: `docs/error_analysis_test_s_run1.md`.
 - `alembic upgrade head` on a real PostgreSQL 16.15 (`docs/database_verification.md`). OpenAPI schema validates (`tests/test_openapi.py`).

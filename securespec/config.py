@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     github_private_key_path: str = ""
     github_webhook_secret: SecretStr = SecretStr("")
 
+    # Verification decision logic. True = decision v2 (inert-evidence check). False = decision v1, the logic of the measured S run 1
+    # (use it to finish or compare runs with v1; the decision flag in every result row says which logic produced it).
+    inert_evidence_check: bool = True
+
     # Security requirements
     target_asvs_level: int = 1
     max_mandatory: int = 12
