@@ -2,7 +2,7 @@
  "split": "test",
  "assumptions": [],
  "source": "ai-drafted",
- "label_status": "labelled by two members, resolved by the third",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
  "id": "idor_ticket_attachment_vuln",
  "pair": "idor_ticket_attachment",
  "kind": "complete",

@@ -7,7 +7,7 @@
 Each labeller copies labels_sheet.json to labels_a.json / labels_b.json and fills "verdict" for all 60 items using only the
 sheet: not the item files (their names give the answer away), not the system's output, not each other's file.
 The third member writes labels_final.json (same format) after reading the disagreements. `apply` then writes the final
-verdicts into the items as their truth, records --status as the label provenance (default: two members and a third), and refuses if the split is already frozen.
+verdicts into the items as their truth, records --status as the label provenance (default: AI assistant only; pass --status explicitly if humans really labelled), and refuses if the split is already frozen.
 """
 import json
 import random
@@ -64,7 +64,7 @@ def agreement(a: dict[str, str], b: dict[str, str]) -> tuple[float, list[tuple[s
     return kappa, [(i, a[i], b[i]) for i in ids if a[i] != b[i]]
 
 
-DEFAULT_STATUS = "labelled by two members, resolved by the third"
+DEFAULT_STATUS = "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)"
 
 
 def apply_final(final: dict[str, str], key: dict[str, str], root: Path = ROOT,

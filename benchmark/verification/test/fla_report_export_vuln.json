@@ -2,7 +2,7 @@
  "split": "test",
  "assumptions": [],
  "source": "ai-drafted",
- "label_status": "labelled by two members, resolved by the third",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
  "id": "fla_report_export_vuln",
  "pair": "fla_report_export",
  "kind": "complete",
