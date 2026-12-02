@@ -10,14 +10,16 @@ Rule: a number may appear in the README, the paper or a slide only if it is in o
 | **S** full tool, run 1 (decision v1), after resume | measured, 1 run, 60 of 60 rows without API error | `results_verification_test_s_run1.md/.json` | accuracy 0.700, macro-F1 0.637, violation precision 0.840, recall 0.808, false assurance 0.038, unsafe-Satisfied 0.190, abstention 0.233, incomplete recall 0.500, cost 0.147 USD (**understated**) | 49 of 60 rows were recovered from a console log after a checkpoint was deleted by mistake (flag `recovered_from_console_log`; no cost, no other flags); cost computed partly with the old prices (`pricing_check.md`) and missing for the recovered rows; macro-F1 target 0.80 **not met**; false-assurance target met; before the resume: accuracy 0.683, macro-F1 0.624, 2 API-error rows |
 | S under decision v2 (`INERT_EVIDENCE_CHECK=true`) | **not run** | | | separate configuration; do not mix with v1 rows |
 | S run 1 re-run of the 2 error rows (`--resume`, 2026-12-02) | done | same file | `file_upload_name_vuln`: Insufficient (API error) -> Violated (correct); `ssrf_url_preview_vuln`: Insufficient (API error) -> Insufficient (verifier disagreed, `violated_claim_rejected:verifier_disagrees`; still wrong) | only these 2 rows were re-run; the 58 others are unchanged. Before/after traces are in the (git-ignored) `results_verification_test_s_run1.progress.jsonl` |
-| **B2** one LLM prompt | not run | | | |
-| **B3** | not run | | | |
+| **B2** one LLM prompt | measured, 1 run, 0 API-error rows | `results_verification_test_b2.md/.json` | accuracy 0.883, macro-F1 0.793, violation precision 0.893, recall 0.962, false assurance 0.038, unsafe-Satisfied 0.138, abstention 0.050, incomplete recall 0.375 | requirement text = real ASVS wording (`reqtext:catalog`, after the harness fix; S run 1 had the bare id); decision v1 setting; not metered, so cost 0.000 is **not** a real cost; single run |
+| **B3** Semgrep + one LLM prompt | measured, 1 run, 0 API-error rows | `results_verification_test_b3.md/.json` | accuracy 0.883, macro-F1 0.752, violation precision 0.897, recall 1.000, false assurance 0.000, unsafe-Satisfied 0.138, abstention 0.033, incomplete recall 0.250 | requirement text = real ASVS wording (`reqtext:catalog`, after the harness fix; S run 1 had the bare id); decision v1 setting; not metered, so cost 0.000 is **not** a real cost; single run |
 | **A1, A2, A3** ablations | not run | | | |
 | S, B1, B2 with `--answerable-only` (52 items) | not run | | | |
 | S run 2 and 3 | not run | | | state "one run per configuration, run-to-run variance not measured" |
 | B1 on the 20 dev items | measured | `results_verification_dev_B1.md` | accuracy 0.700, macro-F1 0.669 | dev split, Semgrep only |
 
 Models for the measured S run: `gemini-3.5-flash-lite` (agent), `gemini-3.1-flash-lite` (verifier), free tier, `--pause` as in the run log. The repository defaults (`securespec/config.py`) differ (`gemini-3.6-flash`): pass `--model` and `--verifier-model` explicitly and record them.
+
+**Harness defect (found 2026-12-02):** until commit cd164dd the benchmark gave every LLM system only the ASVS **id** as the requirement text (`bench.derived`). S run 1 was measured that way. B2, B3 and everything run after the fix use the real ASVS wording. S run 1 and the fixed runs are different configurations: the S comparison with B2/B3 is only fair once S is run again with the fix (planned, see the next rows).
 
 ## Other results
 
