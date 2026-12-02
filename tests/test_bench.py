@@ -117,3 +117,15 @@ def test_b1_on_dev_finds_the_pattern_vulnerabilities_but_cannot_see_authorisatio
     # B1 has no rule for authorisation: it abstains (it can neither find nor clear an IDOR)
     assert out["idor_vuln"] == out["idor_safe"] == "Insufficient Evidence"
     print({k: v for k, v in out.items() if k.startswith(("path", "xss"))})
+
+
+def test_benchmark_requirements_carry_their_asvs_text(monkeypatch):
+    """Regression: S run 1 and the baselines once got the bare id as requirement text. The catalog text is the default;
+    BENCH_REQ_TEXT=id reproduces the old behaviour."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "benchmark" / "verification"
+    ids = {r.asvs_id for split in ("dev", "test") for it in bench.load_items(root, split) for r in it.requirements}
+    for asvs_id in ids:
+        assert bench.derived(asvs_id).requirement.text.startswith("Verify"), asvs_id
+    monkeypatch.setenv("BENCH_REQ_TEXT", "id")
+    assert bench.derived("v5.0.0-9.1.1").requirement.text == "v5.0.0-9.1.1"

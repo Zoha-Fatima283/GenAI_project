@@ -71,7 +71,7 @@ def run_once(items, system: str, limit: int | None, pause: float = 0.0, run: int
             res = (bench.system_b1(req, ctx, ids) if system == "B1" else bench.system_b2(req, ctx) if system == "B2"
                    else bench.system_b3(req, ctx) if system == "B3" else ABLATIONS[system](req, ctx.fork())
                    if system in ABLATIONS else bench.system_s(req, ctx.fork()))
-            pred, flags = res.verdict.value, res.flags
+            pred, flags = res.verdict.value, [*res.flags, f"reqtext:{bench.req_text_mode()}"]
         except Exception as e:                                   # a failed call is an abstention, and is reported
             pred, flags = "Insufficient Evidence", [f"eval_error:{type(e).__name__}"]
         row = bench.Row(it.id, r.asvs_id, r.truth, pred, flags, time.monotonic() - t0, ctx.run.spent_usd - before)

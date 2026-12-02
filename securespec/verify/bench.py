@@ -63,8 +63,29 @@ def check_manifest(root: Path, split: str, path: Path) -> list[str]:
     return sorted({k for k in saved.keys() | now.keys() if saved.get(k) != now.get(k)})
 
 
+_ASVS_TEXT: dict[str, AsvsRequirement] | None = None
+
+
+def req_text_mode() -> str:
+    """"catalog" (default): the requirement carries its real ASVS wording. "id": the text is only the id (this is what S run 1 was
+    measured with, by mistake; BENCH_REQ_TEXT=id reproduces it)."""
+    import os
+    return "id" if os.environ.get("BENCH_REQ_TEXT", "catalog").lower() == "id" else "catalog"
+
+
+def _catalog_entry(asvs_id: str) -> AsvsRequirement | None:
+    global _ASVS_TEXT
+    if _ASVS_TEXT is None:
+        from securespec.asvs_index import load_asvs
+        root = Path(__file__).resolve().parents[2]
+        _ASVS_TEXT = {r.asvs_id: r for r in load_asvs(root / "data" / "asvs_v5.jsonl")}
+    return _ASVS_TEXT.get(asvs_id)
+
+
 def derived(asvs_id: str, text: str = "") -> DerivedRequirement:
-    r = AsvsRequirement(asvs_id=asvs_id, chapter="", section="", text=text or asvs_id, level=1)
+    entry = _catalog_entry(asvs_id) if (not text and req_text_mode() == "catalog") else None
+    r = (entry.model_copy() if entry else
+         AsvsRequirement(asvs_id=asvs_id, chapter="", section="", text=text or asvs_id, level=1))
     return DerivedRequirement(requirement=r, cls=ReqClass.MANDATORY, reason="benchmark", trigger_phrase="", confirmed=True)
 
 
