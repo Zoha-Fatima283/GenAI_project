@@ -23,3 +23,5 @@ usability/answer_key.md
 usability/data_*.csv
 benchmark/verification/labels_a.json
 benchmark/verification/labels_b.json
+
+.claude/
