@@ -16,3 +16,14 @@ Free tier: free of charge, but Google's page says free-tier prompts are **used t
 ## What did not change
 
 Cost figures already written in `docs/results_verification_test_*.md` (S run 1: "about 0.14 USD") were computed with the **old** prices, and 49 of 60 rows have no cost at all (recovered from a console log), so that number is understated twice over. It is left as measured. Do not quote it as the cost of a full run.
+
+## Re-check against Google's own page (2026-12-02)
+
+`https://ai.google.dev/gemini-api/docs/pricing` redirects (301) to `https://aistudio.google.com/docs/pricing`; the Standard tab, paid tier, was read there (page text fetched through a summarising tool, the table rows were quoted back):
+
+| Model | Input / 1M | Output / 1M (incl. thinking) | Context caching / 1M |
+|---|---|---|---|
+| `gemini-3.5-flash-lite` | $0.30 | **$2.50** | $0.03 (+ $1.00 per 1M tokens per hour storage) |
+| `gemini-3.1-flash-lite` | $0.25 (text/image/video), $0.50 (audio) | $1.50 | $0.025 |
+
+The agent model's output price ($2.50) and cached-input price (10% of input) are now confirmed on Google's page, so the caveat in the table above no longer applies. **No price in `securespec/verify/budget.py` had to change.** Not read: the last 11,562 characters of the page (after the models above). Storage cost of caching is not modelled by the code. B2 and B3 calls are not metered by the run budget, so their result files show cost 0.000; that is a limitation, not a free run.
