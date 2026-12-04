@@ -1,4 +1,4 @@
-"""Look and feel: mint background, one rounded panel, pastel stat cards, pill navigation, burgundy accent (buttons, active step, links).
+"""Look and feel: mint background, one rounded panel, pastel stat cards, pill navigation, rose accent (buttons, active step, links).
 The accent is only an interface colour. Verdicts keep their own colours (red, amber, mint) AND their text labels and icons.
 
 SECURITY: this is the only module that produces HTML for st.markdown(unsafe_allow_html=True). Every value that goes into
@@ -11,10 +11,12 @@ MINT = "#7FCB9F"
 MINT_DARK = "#4FB985"
 PANEL = "#E9EEF5"
 INK = "#14171F"
-ACCENT = "#881337"          # THE accent (deep burgundy): buttons, active step and nav pill, links, focus ring, chart. Change it here
-ACCENT_HOVER = "#6B0F2C"    # hover state of primary buttons (darker); white text on ACCENT is 9.6:1, on the hover colour 12.1:1
-ACCENT_SOFT = "#FFE4E6"     # pale tint behind the "Step n of 4" pill
-# config.toml [theme] primaryColor must equal ACCENT (a test checks it). It must stay clearly different from every verdict colour (a test checks it).
+ACCENT = "#E11D48"          # THE accent (rose): fills and borders: primary buttons, active step and nav pill, checkboxes, focus ring, chart.
+                            # White text on it is 4.70:1. Change the accent here; config.toml primaryColor must carry the same value (tested).
+ACCENT_HOVER = "#A5133A"    # hover of primary buttons (darker); white text on it is 7.6:1
+ACCENT_TEXT = "#9F1239"     # the accent as SMALL TEXT (links, active step label, IDs): #E11D48 itself is only 4.0:1 on the panel, this is 6.9:1
+ACCENT_SOFT = "#FFE4E6"     # pale tint behind the "Step n of 4" pill (ACCENT_TEXT on it is 6.6:1)
+# All three accent colours must stay clearly different from every verdict colour, see tests/test_ui_theme.py (minimum distance 20).
 MUTED = "#566075"           # secondary text: 6.3:1 on white, 5.4:1 on the panel (the old #6B7385 was 4.1:1 on the panel)
 STEPS = ("Analyse", "Confirm", "Verify", "Report")
 TONES = {  # card background, accent
@@ -35,7 +37,7 @@ header[data-testid="stHeader"], footer, #MainMenu {{ visibility: hidden; height:
 h1, h2, h3 {{ color: {INK}; letter-spacing: -.01em; }}
 h2 {{ font-size: 1.6rem !important; padding-top: .4rem; }}
 h3 {{ font-size: 1.15rem !important; }}
-a {{ color: {ACCENT}; }}
+a {{ color: {ACCENT_TEXT}; }}
 /* readable line width and plain-text blocks: st.text keeps the model's text inert, so let it wrap like prose instead of one long line */
 [data-testid="stText"] {{ font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 80ch; line-height: 1.5; }}
 [data-testid="stCaptionContainer"], [data-testid="stMarkdownContainer"] p {{ max-width: 80ch; }}
@@ -71,7 +73,7 @@ label[data-testid="stRadioOption"][data-selected="true"] p {{ color: #fff; }}
 .stButton > button, .stDownloadButton > button {{ border-radius: 999px; border: 1px solid #cdd5e2; background: #fff; color: {INK};
     font-weight: 600; padding: .35rem 1.2rem; }}
 .stButton > button[kind="primary"] {{ background: {ACCENT}; color: #fff; border-color: {ACCENT}; }}
-.stButton > button:hover, .stDownloadButton > button:hover {{ border-color: {ACCENT}; color: {ACCENT}; }}
+.stButton > button:hover, .stDownloadButton > button:hover {{ border-color: {ACCENT}; color: {ACCENT_TEXT}; }}
 .stButton > button[kind="primary"]:hover {{ background: {ACCENT_HOVER}; border-color: {ACCENT_HOVER}; color: #fff; }}
 /* white rounded cards: containers created with key="si_..." (Streamlit adds the class st-key-si_...) */
 [class*="st-key-si_"] {{ background: #fff; border: none !important; border-radius: 22px; padding: 1rem 1.3rem; }}
@@ -83,15 +85,15 @@ textarea, input {{ border-radius: 14px !important; }}
 .si-step {{ display: inline-flex; align-items: center; gap: .45rem; font-size: .85rem; color: {MUTED}; }}
 .si-step b {{ display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
     border: 2px solid #b8c0d0; font-size: .75rem; color: {MUTED}; background: #fff; }}
-.si-step.is-done b {{ background: {ACCENT_SOFT}; border-color: {ACCENT}; color: {ACCENT}; }}
-.si-step.is-active {{ color: {ACCENT}; font-weight: 700; }}
+.si-step.is-done b {{ background: {ACCENT_SOFT}; border-color: {ACCENT}; color: {ACCENT_TEXT}; }}
+.si-step.is-active {{ color: {ACCENT_TEXT}; font-weight: 700; }}
 .si-step.is-active b {{ background: {ACCENT}; border-color: {ACCENT}; color: #fff; }}
-.si-stepcount {{ margin-left: auto; font-size: .78rem; font-weight: 600; color: {ACCENT}; background: {ACCENT_SOFT}; border-radius: 999px;
+.si-stepcount {{ margin-left: auto; font-size: .78rem; font-weight: 600; color: {ACCENT_TEXT}; background: {ACCENT_SOFT}; border-radius: 999px;
     padding: .2rem .7rem; }}
 /* requirement cards on the confirm screen (containers created with key="rq_...") */
 [class*="st-key-rq_"] {{ background: #fff; border-radius: 16px; padding: .7rem 1rem; margin-bottom: .5rem; border-left: 4px solid {ACCENT}; }}
 [class*="st-key-rq_"][class*="rec"] {{ border-left-color: #b8c0d0; }}
-[class*="st-key-id_"] [data-testid="stText"] {{ font-weight: 700; font-size: .85rem; color: {ACCENT}; }}
+[class*="st-key-id_"] [data-testid="stText"] {{ font-weight: 700; font-size: .85rem; color: {ACCENT_TEXT}; }}
 [class*="st-key-mu_"] [data-testid="stText"] {{ font-size: .8rem; color: {MUTED}; }}
 /* the confirm bar stays in view at the bottom while the list scrolls (it simply sits under the list when the list is short) */
 .st-key-si_confirmbar {{ position: sticky; bottom: .6rem; z-index: 20; border: 1px solid {ACCENT} !important; box-shadow: 0 10px 30px rgba(20, 30, 60, .18); }}

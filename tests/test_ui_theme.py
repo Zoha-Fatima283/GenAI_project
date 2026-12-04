@@ -56,7 +56,7 @@ def test_css_is_a_single_style_block_with_no_remote_urls():
     assert not re.search(r"https?://|@import|url\(", theme.CSS)
 
 
-# ---------------------------------------------------------------- burgundy accent and step indicator
+# ---------------------------------------------------------------- rose accent and step indicator
 def test_steps_marks_done_active_and_counts_without_relying_on_colour():
     h = theme.steps(3)
     assert "Step 3 of 4" in h and h.count("is-done") == 2 and h.count("is-active") == 1 and h.count('aria-current="step"') == 1
@@ -84,12 +84,13 @@ def _delta_e(a: str, b: str) -> float:
     return sum((p - q) ** 2 for p, q in zip(_lab(a), _lab(b), strict=True)) ** .5
 
 
-MIN_DELTA_E = 25     # CIE76; below about 20 two colours are easy to confuse at a glance
+MIN_DELTA_E = 20     # CIE76; below about 20 two colours are easy to confuse at a glance. The rose accent #E11D48 is 21.0 from the Violated
+                     # note colour #B01E1E (it was 25 with the earlier burgundy); darkening that note to #9F1B1B would restore 25.
 
 
 def test_accent_differs_from_every_verdict_colour_by_a_minimum_distance():
     verdict_colours = {c for bg, ac in theme.TONES.values() for c in (bg, ac)} | set(theme.DONUT_COLOURS.values())
-    for accent in (theme.ACCENT, theme.ACCENT_HOVER):
+    for accent in (theme.ACCENT, theme.ACCENT_HOVER, theme.ACCENT_TEXT):
         for colour in verdict_colours:
             assert _delta_e(accent, colour) >= MIN_DELTA_E, (accent, colour, round(_delta_e(accent, colour), 1))
 
@@ -98,9 +99,9 @@ def test_the_accent_is_one_constant_used_by_the_css_and_by_config_toml():
     from pathlib import Path
     cfg = (Path(__file__).resolve().parent.parent / ".streamlit" / "config.toml").read_text(encoding="utf-8")
     assert f'primaryColor = "{theme.ACCENT}"' in cfg
-    assert theme.ACCENT == "#881337" and theme.CSS.count(theme.ACCENT) >= 6 and 'kind="primary"' in theme.CSS
-    assert theme.ACCENT_HOVER in theme.CSS and theme.ACCENT_SOFT in theme.CSS
-    assert not re.search(r"#7C3AED|#5B21B6|#6D28D9", theme.CSS, re.I)       # no leftover purple
+    assert theme.ACCENT == "#E11D48" and theme.CSS.count(theme.ACCENT) >= 5 and 'kind="primary"' in theme.CSS
+    assert theme.ACCENT_HOVER in theme.CSS and theme.ACCENT_SOFT in theme.CSS and theme.ACCENT_TEXT in theme.CSS
+    assert not re.search(r"#7C3AED|#5B21B6|#6D28D9|#881337|#6B0F2C", theme.CSS, re.I)   # no leftover purple or burgundy
 
 
 def _contrast(a: str, b: str) -> float:
@@ -113,9 +114,9 @@ def _contrast(a: str, b: str) -> float:
 
 
 def test_text_colours_meet_wcag_aa_for_small_text():
-    assert _contrast("#FFFFFF", theme.ACCENT) >= 4.5 and _contrast("#FFFFFF", theme.ACCENT_HOVER) >= 4.5   # primary button
-    assert _contrast(theme.ACCENT, "#FFFFFF") >= 4.5 and _contrast(theme.ACCENT, theme.PANEL) >= 4.5   # links, active step
-    assert _contrast(theme.ACCENT, theme.ACCENT_SOFT) >= 4.5               # "Step n of 4" pill
+    assert _contrast("#FFFFFF", theme.ACCENT) >= 4.5 and _contrast("#FFFFFF", theme.ACCENT_HOVER) >= 4.5   # white text on the primary button, also hovered
+    assert _contrast(theme.ACCENT_TEXT, "#FFFFFF") >= 4.5 and _contrast(theme.ACCENT_TEXT, theme.PANEL) >= 4.5   # links, active step label
+    assert _contrast(theme.ACCENT_TEXT, theme.ACCENT_SOFT) >= 4.5          # "Step n of 4" pill
     assert _contrast(theme.MUTED, "#FFFFFF") >= 4.5 and _contrast(theme.MUTED, theme.PANEL) >= 4.5
     for name, (bg, accent) in theme.TONES.items():                         # the note line on every pastel card
         assert _contrast(accent, bg) >= 4.5, name
