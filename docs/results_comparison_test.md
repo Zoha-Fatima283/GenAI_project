@@ -25,6 +25,16 @@ False-assurance count (a truly Violated requirement reported Satisfied, out of 2
 - S run 1: 1
 - S run 2: 0
 
+## How much of S's gap to B2 comes from its Insufficient Evidence answers (answerable 52 items, re-scored from existing runs)
+
+| on the 52 answerable items | B2 | S run 2 |
+|---|---|---|
+| correct | 50 | 42 |
+| wrong definite answer (Satisfied vs Violated swapped) | 2 | 1 |
+| Insufficient Evidence on an answerable item | 0 | 9 |
+
+The accuracy gap on these 52 items is 8 items (0.154). S gave 9 Insufficient Evidence answers on items that have a definite truth; B2 gave 0. On the items where S committed to Satisfied or Violated it was right 42 of 43 times; B2 was right 50 of 52. So the gap comes from abstentions, not from more wrong definite answers. This is arithmetic on two single runs (see `docs/results_answerable_rescored.md`): it does not show that S would have been right on the abstained items, and it does not make S better than B2. S's measured advantage remains the lower false-assurance count (0 vs 1 of 26) and the abstention it shows on some items, a difference of one item in one run.
+
 ## How each row was made
 
 | configuration | file | configuration note |

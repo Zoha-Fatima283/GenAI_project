@@ -74,6 +74,27 @@ def main() -> None:
         if p.exists():
             s = json.loads(p.read_text(encoding="utf-8"))["summaries"][0]
             out.append(f"- {label}: {s['false_assurance_count']}")
+    out += ["", "## How much of S's gap to B2 comes from its Insufficient Evidence answers (answerable 52 items, re-scored from existing runs)", ""]
+    try:
+        conf = {n: json.loads((DOCS / f"results_verification_test_{st}.json").read_text(encoding="utf-8"))["summaries"][0]["confusion"]
+                for n, st in (("B2", "b2"), ("S run 2", "s_run2_reqtext"))}
+        def split(c):
+            ans = {k: v for k, v in c.items() if not k.startswith("Insufficient Evidence->")}
+            ok = sum(v for k, v in ans.items() if k.split("->")[0] == k.split("->")[1])
+            abst = sum(v for k, v in ans.items() if k.endswith("->Insufficient Evidence"))
+            tot = sum(ans.values())
+            return tot, ok, abst, tot - ok - abst
+        (t2, ok2, ab2, w2), (_ts, oks, abs_, ws) = split(conf["B2"]), split(conf["S run 2"])
+        out += ["| on the 52 answerable items | B2 | S run 2 |", "|---|---|---|",
+                f"| correct | {ok2} | {oks} |", f"| wrong definite answer (Satisfied vs Violated swapped) | {w2} | {ws} |",
+                f"| Insufficient Evidence on an answerable item | {ab2} | {abs_} |", "",
+                f"The accuracy gap on these 52 items is {ok2 - oks} items ({(ok2 - oks) / t2:.3f}). S gave {abs_} Insufficient Evidence answers on items that have a definite "
+                f"truth; B2 gave {ab2}. On the items where S committed to Satisfied or Violated it was right {oks} of {oks + ws} times; B2 was right {ok2} of {ok2 + w2}. "
+                "So the gap comes from abstentions, not from more wrong definite answers. This is arithmetic on two single runs (see `docs/results_answerable_rescored.md`): "
+                "it does not show that S would have been right on the abstained items, and it does not make S better than B2. "
+                "S's measured advantage remains the lower false-assurance count (0 vs 1 of 26) and the abstention it shows on some items, a difference of one item in one run."]
+    except FileNotFoundError:
+        out.append("not available (result JSON missing)")
     out += ["", "## How each row was made", "", "| configuration | file | configuration note |", "|---|---|---|"]
     for label, stem, note in ROWS:
         out.append(f"| {label} | `results_verification_test_{stem}.md/.json` | {note} |")
