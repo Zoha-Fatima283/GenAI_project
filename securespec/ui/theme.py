@@ -44,9 +44,13 @@ a {{ color: {ACCENT_TEXT}; }}
 [data-testid="stCaptionContainer"] {{ color: {MUTED}; }}
 :focus-visible {{ outline: 2px solid {ACCENT}; outline-offset: 2px; }}
 /* top bar */
-.si-bar {{ display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }}
-.si-brand {{ font-weight: 700; font-size: 1.05rem; color: {INK}; }}
-.si-brand small {{ display: block; font-weight: 400; font-size: .78rem; color: {MUTED}; }}
+.si-bar {{ display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: .6rem 1.5rem;
+    margin: .6rem 0 1.4rem; }}
+.si-brand {{ min-width: 0; }}
+.si-title {{ font-weight: 800; font-size: clamp(1.9rem, 1.2rem + 2.4vw, 2.6rem); line-height: 1.1; letter-spacing: -.02em; color: {INK};
+    white-space: nowrap; }}
+.si-title .si-q {{ color: {ACCENT}; }}
+.si-tagline {{ margin-top: .45rem; font-weight: 400; font-size: .95rem; line-height: 1.4; color: {MUTED}; max-width: 46ch; }}
 .si-pill {{ display: inline-flex; align-items: center; gap: .45rem; background: {INK}; color: #fff; border-radius: 999px;
     padding: .45rem 1rem; font-size: .8rem; font-weight: 600; }}
 .si-dot {{ width: .5rem; height: .5rem; border-radius: 50%; background: {MINT}; display: inline-block; }}
@@ -127,8 +131,12 @@ def steps(current: int, labels: tuple[str, ...] = STEPS) -> str:
 def top_bar(title: str, subtitle: str, online: bool) -> str:
     dot = '<span class="si-dot"></span>' if online else ""
     status = "Service online" if online else "Service offline"
-    return (f'<div class="si-bar"><div class="si-brand">🛡️ {_e(title)}<small>{_e(subtitle)}</small></div>'
-            f'<span class="si-pill">{dot}{_e(status)}</span></div>')
+    name = _e(title)
+    if name.endswith("?"):
+        name = f'{name[:-1]}<span class="si-q">?</span>'          # the only accent in the title: its question mark
+    return (f'<div class="si-bar"><div class="si-brand"><div class="si-title" role="heading" aria-level="1">🛡️ {name}</div>'
+            f'<div class="si-tagline">{_e(subtitle)}</div></div>'
+            f'<span class="si-pill" role="status">{dot}{_e(status)}</span></div>')
 
 
 def stat_card(title: str, value: object, unit: str = "", note: str = "", tone: str = "grey", fill: float | None = None) -> str:

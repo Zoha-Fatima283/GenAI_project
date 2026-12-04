@@ -120,3 +120,21 @@ def test_text_colours_meet_wcag_aa_for_small_text():
     assert _contrast(theme.MUTED, "#FFFFFF") >= 4.5 and _contrast(theme.MUTED, theme.PANEL) >= 4.5
     for name, (bg, accent) in theme.TONES.items():                         # the note line on every pastel card
         assert _contrast(accent, bg) >= 4.5, name
+
+
+def test_product_title_is_large_bold_dark_with_the_tagline_under_it():
+    h = theme.top_bar("Ship It?", "Which security requirements does this feature need, and does the code meet them?", True)
+    assert h.index("si-title") < h.index("si-tagline") < h.index("si-pill")             # title, tagline directly under, status after
+    assert "🛡️ Ship It" in h and '<span class="si-q">?</span>' in h and h.count("si-q") == 1
+    assert "Which security requirements does this feature need, and does the code meet them?" in h
+    title_rule = re.search(r"\.si-title \{\{?([^}]*)\}", theme.CSS).group(1)
+    assert "font-weight: 800" in title_rule and "clamp(" in title_rule and f"color: {theme.INK}" in title_rule
+    assert theme.ACCENT not in title_rule                                                # the title text itself is near-black, not accent
+    assert _contrast(theme.INK, theme.PANEL) >= 4.5 and _contrast(theme.MUTED, theme.PANEL) >= 4.5
+    assert _contrast(theme.ACCENT, theme.PANEL) >= 3.0                                   # large bold "?" only: the 3:1 large-text rule
+    assert re.search(r"max\(|rem", title_rule) and "2.6rem" in title_rule
+
+
+def test_a_hostile_title_is_still_escaped():
+    h = theme.top_bar("<img src=x onerror=1>?", "<script>x</script>", False)
+    assert "<img" not in h and "<script" not in h and "Service offline" in h
