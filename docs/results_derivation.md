@@ -1,11 +1,29 @@
-# Derivation evaluation (50 descriptions)
+| Metric | Value | Target |
+|---|---|---|
+| Recall@10 (all gold requirements) | 0.330 | >= 0.90 |
+| Recall@20 (all gold requirements) | 0.454 |  |
+| Mandatory precision (micro) | 0.703 |  |
+| Mandatory recall (micro) | 0.487 |  |
+| Mandatory F1 (micro) | 0.576 | >= 0.80 |
+| Mandatory F1 (mean per description) | 0.544 |  |
+| Mandatory vs Recommended accuracy | 0.960 |  |
+| Valid-ID rate | 1.000 | 100% |
+| Citation correctness | 0.996 | >= 0.90 |
 
-**NOT RUN.** The gold lists were written on 2026-12-01 (`benchmark/derivation/descriptions.json`, AI-labelled, see `benchmark/derivation/README.md`). `scripts/eval_derivation.py` needs a Gemini key (capability extraction and the applicability judge) and the embedding model, neither of which was available when the lists were written. No Recall@10, F1 or class accuracy exists yet; none is quoted anywhere.
+50 descriptions, rerank=False, top-20. Model for capabilities and judge: gemini-3.5-flash-lite. Gold lists were written by an AI assistant (no human labellers).
 
-```powershell
-python -m scripts.eval_derivation --errors --write docs/results_derivation.md        # first run, writes the cache
-python -m scripts.eval_derivation --rerank --errors --write docs/results_derivation_rerank.md
-```
+**Failed judge calls: 2** (drv-07: judge batch 2 failed: LLMError; drv-44: judge batch 1 failed: LLMError); requirements left unjudged by them: 16 (the classifier treats these as Recommended, so they can only lower Mandatory recall).
 
-Targets from the proposal: Recall@10 ≥ 0.90, Mandatory F1 ≥ 0.80, valid-ID rate 100 %, citation correctness ≥ 0.90. Report whatever is measured; do not edit the gold lists after seeing the output (if one is wrong, change it in a separate, labelled commit and report both runs).
-Note: 17 earlier dev descriptions were used to build the pipeline (README, retrieval doc); if any of the 26 task-derived inputs overlap them, say so in the report.
+## Which parts of these numbers depend on an LLM
+
+The **applicability judge is an LLM** (it is not a matcher against the gold list). For each of the top-20 candidate requirements it answers `applies` yes/no, gives a reason and quotes a trigger phrase from the description. Deterministic code then drops unknown or duplicate IDs and checks that the quoted phrase appears verbatim in the description; the classifier (no LLM) assigns Mandatory/Recommended/Not applicable from level, verifiability, capability overlap and a cap of 12 Mandatory. The comparison with the gold list is plain set arithmetic.
+
+| Metric | Depends on |
+|---|---|
+| Recall@10, Recall@20 | capability extraction (LLM, sets the tag filter) and the retriever (deterministic); **not** the judge |
+| Mandatory precision, recall, F1 (micro and per description) | the judge's `applies` and quoted phrase (LLM) plus the deterministic classifier |
+| Mandatory vs Recommended accuracy | the same as above |
+| Valid-ID rate | the judge's output, checked by code: measures whether the LLM invents IDs |
+| Citation correctness | the judge's quoted phrase, checked by code: it only shows that the quote exists in the description, **not** that it justifies the requirement |
+
+Not done: no sample of judge decisions has been rated by a human. The gold lists are AI-written, so these numbers compare one AI output with another; only a human rating of a sample of `applies` decisions and trigger phrases would be independent.

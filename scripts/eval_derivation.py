@@ -125,8 +125,13 @@ def main():
     lines = ["| Metric | Value | Target |", "|---|---|---|"]
     lines += [f"| {name} | {val:.3f} | {tgt} |" for name, val, tgt in rows]
     from securespec.config import settings
+    failed_batches = [(r_i, w) for r_i, jr in enumerate(judge_results) for w in jr.warnings if w.startswith("judge batch") and "failed" in w]
+    unjudged = sum(len(jr.unjudged) for jr in judge_results)
+    failures = (f"**Failed judge calls: {len(failed_batches)}** ({'; '.join(f'{items[i]['id']}: {w}' for i, w in failed_batches) or 'none'}); "
+                f"requirements left unjudged by them: {unjudged} (the classifier treats these as Recommended, so they can only lower Mandatory recall).")
+    print(failures)
     table = "\n".join(lines) + (f"\n\n{n} descriptions, rerank={args.rerank}, top-{TOP_K}. Model for capabilities and judge: "
-                                f"{settings.llm_model}. Gold lists were written by an AI assistant (no human labellers).\n\n"
+                                f"{settings.llm_model}. Gold lists were written by an AI assistant (no human labellers).\n\n{failures}\n\n"
                                 "## Which parts of these numbers depend on an LLM\n\n"
                                 "The **applicability judge is an LLM** (it is not a matcher against the gold list). For each of the top-20 candidate "
                                 "requirements it answers `applies` yes/no, gives a reason and quotes a trigger phrase from the description. "
