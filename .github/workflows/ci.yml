@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.14", cache: pip, cache-dependency-path: "requirements*.txt" }
       - name: Install (application, UI, tests)
         run: pip install -r requirements.txt -r requirements-ui.txt pytest==9.* pytest-cov==7.* ruff==0.17.* pyyaml python-multipart==0.0.*
@@ -36,7 +36,7 @@ jobs:
   compose:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate compose files
         run: |
           cp .env.example .env
@@ -49,8 +49,8 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with: { python-version: "3.14" }
       - name: Known vulnerabilities in dependencies
         run: |
