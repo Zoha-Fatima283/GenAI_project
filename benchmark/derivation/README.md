@@ -46,3 +46,12 @@ Used to evaluate F3 (Table 13 of the proposal). The 26 benchmark tasks plus 24 m
 - Do not tune prompts on these items after seeing their results. Tune on `benchmark/dev/` only,
   or split off a small tuning part of this file and say so in the report.
 - The 17 dev descriptions were used to build the pipeline. If any are reused here, say so.
+## Status of the gold lists (2026-12-01): AI-labelled, not human-labelled
+
+`descriptions.json` was filled in by an **AI assistant (Claude)** following the rules above, **before any system output was seen**. No human labelled these 50 items, so **there is no inter-annotator agreement and no kappa**; do not report one. Each item carries a `labelled_by` field saying so. Consequences to state wherever the numbers are used:
+
+- Mandatory is nearly determined by the ASVS data (`level`, `verifiability == "code"`) plus the assistant's judgement of "applies". The system's classifier uses the same two fields, so Mandatory agreement partly measures that both follow the same rule, not independent human judgement.
+- 160 Mandatory and 131 Recommended requirements in total. Level-2 targets (drv-17, 18, 19, 26, 29, 35, 38, 42, 46) allow Level 2 code-verifiable requirements as Mandatory.
+- A human reviewer should at least read the Recommended lists and the borderline Mandatory ones (for example drv-27, 33, 34, 38, 46) before the numbers go into a final report.
+
+`python -m scripts.eval_derivation` has **not been run** on this file (it needs a Gemini key). See `docs/results_derivation.md`.

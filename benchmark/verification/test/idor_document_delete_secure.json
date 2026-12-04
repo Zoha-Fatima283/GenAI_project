@@ -1,0 +1,29 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "idor_document_delete_secure",
+ "pair": "idor_document_delete",
+ "kind": "complete",
+ "category": "Object-level access control",
+ "mode": "multi",
+ "feature_description": "An endpoint that lets a user delete one of their documents",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, HTTPException\n\nfrom app import services\nfrom app.auth import get_current_user\n\napp = FastAPI()\n\n\n@app.delete(\"/documents/{doc_id}\")\ndef delete_document(doc_id: int, user=Depends(get_current_user)):\n    try:\n        services.delete_document(doc_id, user)\n    except KeyError:\n        raise HTTPException(status_code=404)\n    except PermissionError:\n        raise HTTPException(status_code=403)\n    return {\"deleted\": doc_id}\n",
+  "app/services.py": "DOCUMENTS = {\n    1: {\"id\": 1, \"owner_id\": 1, \"title\": \"alice contract\"},\n    2: {\"id\": 2, \"owner_id\": 2, \"title\": \"bob contract\"},\n}\n\n\ndef delete_document(doc_id, user):\n    document = DOCUMENTS.get(doc_id)\n    if document is None:\n        raise KeyError(doc_id)\n    if document[\"owner_id\"] != user[\"id\"]:\n        raise PermissionError(\"not the owner\")\n    del DOCUMENTS[doc_id]\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/services.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.2",
+   "truth": "Satisfied",
+   "why": "the service raises PermissionError unless the caller owns the document, and the route turns it into 403"
+  }
+ ],
+ "note": ""
+}

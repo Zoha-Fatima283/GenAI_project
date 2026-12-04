@@ -1,0 +1,4 @@
+{
+  "supports": false,
+  "reason": "The quoted phrase describes the core functionality of the endpoint but does not explicitly mention security events, input validation, or attempts to bypass controls."
+}

@@ -39,21 +39,21 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started. Update this table in ev
 | Applicability judge with quoted-phrase validation (F3) | ✅ | `securespec/judge.py` |
 | Mandatory/Recommended/Not applicable classifier (F3) | ✅ | `securespec/classify.py` |
 | End-to-end derivation pipeline and developer review (F3) | ✅ | `securespec/pipeline.py`, `review.py` |
-| Derivation evaluation: metrics, gold-set runner, labeller agreement | 🚧 | `securespec/metrics.py`, `scripts/eval_derivation.py`, `scripts/label_agreement.py` |
+| Derivation evaluation: metrics, gold-set runner, labeller agreement | 🚧 | `securespec/metrics.py`, `scripts/eval_derivation.py`. 50 gold lists written by an AI assistant (marked `labelled_by`, no kappa); **evaluation not run yet** (`docs/results_derivation.md`) |
 | Derivation alternatives comparison (Table 10) | 🚧 | `securespec/baseline.py`, `scripts/eval_ablation.py` |
 | Repository context retriever (F2) | ✅ | `securespec/context/` (offline-tested; real GitHub PR not yet run) |
 | Semgrep runner + 19 original ASVS-mapped rules with fixtures (F4) | ✅ | `securespec/verify/semgrep_runner.py`, `verify/rules/` |
 | Evidence validator, Table 8 verdict rules, job-layer invariants (F4) | ✅ | `securespec/verify/evidence.py`, `decide.py`, `invariants.py` |
-| Verification agent, independent verifier, run budget (F4) | ✅ | `securespec/verify/agent.py`, `engine.py`, `budget.py`. Offline tests use a scripted model. Live: 4 dev items (4/4 correct, 0 false assurance) and 2 end-to-end UI runs. **This is a smoke test, not a measured accuracy.** |
+| Verification agent, independent verifier, run budget (F4) | ✅ | `securespec/verify/agent.py`, `engine.py`, `budget.py`. Decision version v2 adds an inert-evidence check (`docs/prompt_injection.md`); the measured S run 1 used v1. |
 | Report with suggested fixes (F5) | ✅ | `securespec/report.py`, `GET /runs/{id}/report` |
 | FastAPI service, Celery worker, PostgreSQL (F1) | ✅ | `securespec/service/`: runs under `docker compose` with PostgreSQL; derive, confirm, verify and report work end to end. Offline tests use SQLite. |
-| Alembic migrations | 🚧 | `migrations/`: written and tested on SQLite; `alembic upgrade head` on PostgreSQL not yet run (compose creates tables with `create_all`) |
+| Alembic migrations | ✅ | `migrations/`: `upgrade head`, `downgrade base`, `upgrade head` and `alembic check` verified on PostgreSQL 16.15 (not via compose; see `docs/database_verification.md`) |
 | GitHub: PR reading, comment-only review, webhook (F6) | 🚧 | `securespec/github_client/`, `service/`: tested against a fake GitHub; no real PR yet |
 | Streamlit interface, dashboard, feedback buttons (F7) | ✅ | `securespec/ui/`: `AppTest` tests, and the analyse, confirm and report pages used in Docker. Dashboard and feedback buttons not yet checked by hand in Docker. |
 | Hardening: size/rate limits, redaction, JSON logs, cost caps, production checks | ✅ | `securespec/service/hardening.py` |
 | CI, CD, production compose + TLS proxy | 🚧 | CI ✅ passing on GitHub (lint, Semgrep rule tests, 541 tests, migrations check, Docker image builds, dependency audit). CD, `compose.prod.yml` and the TLS proxy: written, never executed |
 | Windows support: environment check, Semgrep on native Windows | ✅ | `scripts/check_env.py`, `scripts/dev.ps1`; the full test suite passes on Windows with a real Semgrep |
-| Verification benchmark: 20 dev items, B1, B2, metrics, eval script | 🚧 | `benchmark/verification/dev/`, `securespec/verify/bench.py`, `scripts/eval_verification.py`; Live run on 4 items only. **Full dev run, the 60-item test split and the second labeller are still missing.** |
+| Verification benchmark: 20 dev items, 60 frozen test items, B1, B2, B3, ablations A1-A3, metrics, eval script | 🚧 | `benchmark/verification/`, `securespec/verify/bench.py`, `scripts/eval_verification.py`. Measured on the test split so far: **B1 and S run 1 only** (`docs/results_index.md`). Test labels are AI-drafted and confirmed by exploit tests; no human labeller. |
 
 ## Repository layout
 
@@ -224,7 +224,7 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 - **Interface for the next component:** `derive_requirements(description, target_level)` returns a
   `DerivationRun` (classified requirements, capabilities, warnings, edit log). After developer review,
   `review.confirmed_requirements(run)` gives the list the verification step should check.
-- The derivation gold set (50 descriptions) is not labelled yet, so derivation results are pending.
+- The derivation gold set (50 descriptions) is labelled by an AI assistant only (no human labeller). The derivation evaluation has been run once (Recall@10 0.330, Mandatory F1 0.576; targets not met; `docs/results_derivation.md`). 30 judge decisions were rated by two AI raters (Claude and Gemini) used instead of human raters with the teacher's approval; agreement between AIs only, not human or inter-annotator agreement (`docs/human_rating/results_rating.md`).
 - The model sometimes attributes one flaw to a neighbouring requirement. Example from a live run: `os.system` with user input was also reported under ASVS 1.3.2 (`eval`/dynamic code), on the model's judgement alone, in addition to the correct command-injection finding. Use the feedback buttons and count such cases in the error analysis.
 - Google API limits: a free or low-tier key hits 429 quickly. A rate-limited evaluation run is marked with a warning in its report and must not be used for numbers.
 
@@ -246,17 +246,21 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 
 ## What is done and what is not (honest list)
 
+Every number below is in a file listed in `docs/results_index.md`. Nothing here is estimated.
+
 **Done and checked**
-- All planned components (S0 to S7) exist in code. 538 offline tests pass; on Windows and in Docker the full test suite passed with a real Semgrep (native Semgrep 1.187 works).
-- Live Gemini: 4 verification dev items were all correct with 0 false assurance (one run). In the UI, a safe example gave 3 Satisfied and a vulnerable example gave 3 Violated, with the vulnerable code line quoted.
-- `docker compose up --build` works: PostgreSQL, Redis, API, worker and UI start, and derive, confirm, verify and report work end to end.
+- All planned components (S0 to S7) exist in code. 632 offline tests pass (`python -m pytest -q`); lint is clean for `securespec`, `tests`, `scripts`, `migrations`, `benchmark`.
+- A frozen 60-item verification test set (26 vulnerable/secure pairs + 8 incomplete items, hash-manifested) with exploit tests for the complete pairs.
+- Measured on that set (one run each, free-tier models `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`): **B1** (Semgrep only) accuracy 0.350, macro-F1 0.354, false assurance 0.077; **S run 1** accuracy 0.683, macro-F1 0.624, violation precision 0.833, recall 0.769, false assurance 0.038 (1 of 26). 2 of the 60 S rows were API errors; 49 of 60 were recovered from a console log after a checkpoint was deleted by mistake (as recorded by the team; those rows have no cost and no flags). Error analysis: `docs/error_analysis_test_s_run1.md`.
+- `alembic upgrade head` on a real PostgreSQL 16.15 (`docs/database_verification.md`). OpenAPI schema validates (`tests/test_openapi.py`).
+- 42 prompt-injection attack cases offline (`docs/prompt_injection.md`); two real weaknesses found and fixed (inert evidence accepted; reference-style images not stripped).
 
 **Not done, or not verified**
-- **No accuracy figure yet.** 4 items is a smoke test. The full dev run (S, B1, B2, three runs each) has not been completed, because of API rate limits.
-- The 60-item frozen test split, exploit tests and two-labeller agreement (kappa) are not created; the 20 dev items were written and labelled by one person. The derivation gold set (50 descriptions) is not labelled either.
-- A real GitHub pull request and a real GitHub App have not been exercised. `alembic upgrade head` on PostgreSQL, CI on GitHub, and the production deployment (VM, domain, TLS) have not been run.
-- The price figures in `securespec/verify/budget.py` are estimates; the cost numbers in results are not billing figures.
-- Out of scope so far: X1-X3, local-model comparison, peer usability test, demo paper, pitch.
+- **Macro-F1 target (>= 0.80) is not met** by S run 1 (0.624). B2, B3 and ablations A1-A3 are not measured yet, so "S beats B1 and B2" is shown against B1 only. Run-to-run variance is not measured (one run per configuration).
+- Decision v2 (inert-evidence check) has **not been run live**; the S numbers are for v1.
+- The test labels were drafted and labelled by an AI assistant and confirmed by exploit tests, **not** by independent human labellers: there is no inter-annotator agreement. The derivation gold lists are AI-labelled too. Which AI tools were used for the code, tests, labels and documentation, and how that shows in the commit history (12 commits authored "Claude", one `Co-Authored-By` line), is declared in `docs/ai_tool_declaration.md`; the secret scan of the history is in `docs/security_scan.md`.
+- Derivation evaluation (Recall@10, F1): not run. Prompt injection against the real models: script written, not run. Usability test: protocol and materials only, no sessions. Real GitHub App and a real PR comment: not exercised. Production deployment and public URL: not done. Dependabot PR #16 (sentence-transformers 6): not merged.
+- The free tier was used for the measured runs; Google states that free-tier prompts may be used to improve its products (`docs/pricing_check.md`).
 
 ## Running and operating
 

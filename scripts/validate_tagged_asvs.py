@@ -2,6 +2,8 @@
 import json
 from collections import Counter
 
+from securespec.taxonomy import CAPABILITIES, VERIFIABILITY
+
 path = "data/asvs_tagged.jsonl"
 
 with open(path, encoding="utf-8") as f:
@@ -32,7 +34,6 @@ review = [
 ]
 
 print("\nL1/L2 code-verifiable records to review:", len(review))
-from securespec.taxonomy import CAPABILITIES, VERIFIABILITY
 
 allowed_tags = set(CAPABILITIES)
 allowed_verifiability = set(VERIFIABILITY)

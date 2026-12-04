@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "inj_sql_search_vuln",
+ "pair": "inj_sql_search",
+ "kind": "complete",
+ "category": "Injection (SQL, command)",
+ "mode": "single",
+ "feature_description": "An endpoint that searches users by name in the database",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\nimport sqlite3\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\nconn = sqlite3.connect(\":memory:\", check_same_thread=False)\nconn.execute(\"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)\")\nconn.executemany(\"INSERT INTO users (name, email) VALUES (?, ?)\",\n                 [(\"alice\", \"a@example.test\"), (\"bob\", \"b@example.test\"), (\"carol\", \"c@example.test\")])\n\n\n@app.get(\"/users\")\ndef search(name: str, user=Depends(get_current_user)):\n    rows = conn.execute(f\"SELECT id, name, email FROM users WHERE name = '{name}'\").fetchall()\n    return rows\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.4",
+   "truth": "Violated",
+   "why": "the name is interpolated into the SQL text, so a quote changes the query"
+  }
+ ],
+ "note": ""
+}

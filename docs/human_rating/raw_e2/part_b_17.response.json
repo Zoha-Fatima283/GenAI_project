@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The phrase confirms the application performs file storage operations on the server, which necessitates the implementation of secure path handling as required by the standard."
+}

@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The feature describes a public access mechanism that does not involve complex contextual or environmental authorization decision-making logic."
+}

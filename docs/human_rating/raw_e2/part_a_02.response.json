@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The feature involves administrative access to user accounts, which requires strong authentication controls to prevent unauthorized impersonation."
+}

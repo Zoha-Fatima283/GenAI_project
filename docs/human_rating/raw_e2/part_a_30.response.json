@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The endpoint restricts access to specific roles, requiring function-level access control to enforce these permissions."
+}

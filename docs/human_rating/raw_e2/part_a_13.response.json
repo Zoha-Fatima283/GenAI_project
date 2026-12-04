@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The requirement applies to authorization servers and confidential clients in an OAuth/OIDC flow, whereas this feature describes a simple API key-based endpoint."
+}

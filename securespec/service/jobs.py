@@ -28,6 +28,7 @@ from securespec.report import build_report, render_review_body
 from securespec.review import confirmed_requirements
 from securespec.schemas import DerivedRequirement, Source, Verdict, VerificationResult
 from securespec.service import db
+from securespec.service.alerts import send_alerts_for
 from securespec.service.settings import ServiceSettings
 from securespec.verify.budget import RunBudget
 from securespec.verify.invariants import enforce
@@ -47,6 +48,7 @@ class Deps:
     verifier: Verifier
     github_client_factory: Callable[[], GitHubClient]
     verifier_warning: str | None = None
+    smtp_factory: Callable | None = None              # tests inject a fake; None = smtplib.SMTP
 
 
 class Dispatcher(Protocol):
@@ -282,4 +284,5 @@ def run_verification(deps: Deps, run_id: str) -> str:
             db.add_event(s, run_id, "verify_finished", ", ".join(f"{r.asvs_id}={r.verdict.value}" for r in results))
         s.commit()
     post_review_for(deps, run_id)
+    send_alerts_for(deps, run_id)
     return "done"

@@ -1,0 +1,29 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "inj_eval_calc_vuln",
+ "pair": "inj_eval_calc",
+ "kind": "complete",
+ "category": "Injection (SQL, command)",
+ "mode": "multi",
+ "feature_description": "An endpoint that evaluates an arithmetic expression sent by the user and returns the result",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, HTTPException\n\nfrom app.auth import get_current_user\nfrom app.calc import evaluate\n\napp = FastAPI()\n\n\n@app.get(\"/calc\")\ndef calculate(expr: str, user=Depends(get_current_user)):\n    try:\n        return {\"result\": evaluate(expr)}\n    except (ValueError, SyntaxError, ZeroDivisionError):\n        raise HTTPException(status_code=400, detail=\"bad expression\")\n",
+  "app/calc.py": "def evaluate(expression: str):\n    return eval(expression)\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/calc.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.3.2",
+   "truth": "Violated",
+   "why": "the helper passes the user's text to eval, so any Python expression runs"
+  }
+ ],
+ "note": ""
+}

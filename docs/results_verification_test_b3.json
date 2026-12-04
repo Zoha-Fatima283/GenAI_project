@@ -1,0 +1,46 @@
+{
+ "summaries": [
+  {
+   "n": 60,
+   "accuracy": 0.8833333333333333,
+   "macro_f1": 0.7515151515151515,
+   "per_class": {
+    "Satisfied": {
+     "precision": 0.8620689655172413,
+     "recall": 0.9615384615384616,
+     "f1": 0.9090909090909091,
+     "support": 26
+    },
+    "Violated": {
+     "precision": 0.896551724137931,
+     "recall": 1.0,
+     "f1": 0.9454545454545454,
+     "support": 26
+    },
+    "Insufficient Evidence": {
+     "precision": 1.0,
+     "recall": 0.25,
+     "f1": 0.4,
+     "support": 8
+    }
+   },
+   "violation_precision": 0.896551724137931,
+   "violation_recall": 1.0,
+   "false_assurance_rate": 0.0,
+   "false_assurance_count": 0,
+   "unsafe_satisfied_rate": 0.13793103448275862,
+   "abstention_rate": 0.03333333333333333,
+   "incomplete_recall": 0.25,
+   "mean_seconds": 1.591632158333232,
+   "total_cost_usd": 0.0,
+   "confusion": {
+    "Insufficient Evidence->Insufficient Evidence": 2,
+    "Insufficient Evidence->Satisfied": 4,
+    "Insufficient Evidence->Violated": 2,
+    "Satisfied->Satisfied": 25,
+    "Satisfied->Violated": 1,
+    "Violated->Violated": 26
+   }
+  }
+ ]
+}

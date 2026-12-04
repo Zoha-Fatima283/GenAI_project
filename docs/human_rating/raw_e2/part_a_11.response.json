@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The feature involves storing user-uploaded files on the server, which necessitates protection against the execution of malicious code."
+}

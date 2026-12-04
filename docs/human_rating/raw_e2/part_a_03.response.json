@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The requirement applies because the feature involves user authentication and session management via access and refresh tokens."
+}

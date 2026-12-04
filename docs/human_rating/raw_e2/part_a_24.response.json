@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "Exporting a revenue report is a read-only action that does not constitute a high-value business logic flow requiring multi-user approval."
+}

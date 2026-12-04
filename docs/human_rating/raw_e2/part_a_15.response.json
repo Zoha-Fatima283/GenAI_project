@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The feature performs server-side requests to external URLs, necessitating an allowlist to prevent server-side request forgery."
+}

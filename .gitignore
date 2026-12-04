@@ -13,3 +13,18 @@ htmlcov/
 *.egg-info/
 .DS_Store
 Thumbs.db
+benchmark/verification/labels_sheet.json
+benchmark/verification/label_key.json
+*.progress.jsonl
+benchmark/verification/.progress_*.json
+# usability study: organiser-only answer key and generated build
+usability_build/
+usability/answer_key.md
+usability/data_*.csv
+benchmark/verification/labels_a.json
+benchmark/verification/labels_b.json
+
+.claude/
+
+# judge decisions behind the AI rating; kept local on purpose
+docs/human_rating/judge_key.csv

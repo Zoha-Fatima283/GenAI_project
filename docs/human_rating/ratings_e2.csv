@@ -1,0 +1,31 @@
+sample_no,applies,quote_supports,note
+1,false,,The feature describes an endpoint for retrieving user information from a JWT and does not involve refresh token management or authorization server logic.
+2,true,,"The feature involves administrative access to user accounts, which requires strong authentication controls to prevent unauthorized impersonation."
+3,true,true,The requirement applies because the feature involves user authentication and session management via access and refresh tokens.
+4,false,,"The feature describes a single endpoint returning a user profile based on a token, not a multi-service delegation scenario involving an intermediary."
+5,false,,The feature is a backend health check endpoint and does not involve hosting or loading client-side assets.
+6,false,,The feature description does not indicate that the application uses environmental or contextual attributes to make security decisions.
+7,true,true,"The feature uses server-side session tokens, which must be dynamically generated rather than static to ensure secure session management."
+8,false,,The feature description does not involve security decisions based on environmental or contextual attributes.
+9,true,false,"The application performs server-side requests to external URLs to fetch calendar feeds, making it susceptible to SSRF via malicious redirects."
+10,true,true,"The search endpoint accepts user-provided filters for price and category, which must be validated against expected ranges and types to ensure functional correctness."
+11,true,true,"The feature involves storing user-uploaded files on the server, which necessitates protection against the execution of malicious code."
+12,false,,"The requirement specifically addresses delegated access scenarios involving intermediaries or service-to-service calls, which is not described in this single-endpoint feature."
+13,false,,"The requirement applies to authorization servers and confidential clients in an OAuth/OIDC flow, whereas this feature describes a simple API key-based endpoint."
+14,true,true,"The feature uses refresh tokens to maintain sessions, which must be cryptographically secure and unique to prevent session hijacking."
+15,true,true,"The feature performs server-side requests to external URLs, necessitating an allowlist to prevent server-side request forgery."
+16,false,,"The feature describes a persistent API key for script access, not a single-use lookup secret, OOB code, or TOTP."
+17,true,true,"The feature involves storing user-uploaded files on the server, which necessitates secure handling of file paths and names to prevent path traversal and other injection attacks."
+18,true,,"The endpoint processes a JWT bearer token, which requires audience validation to ensure the token was intended for the specific client."
+19,true,true,"The application uses refresh tokens to maintain sessions, which must be revocable to mitigate risks associated with stolen credentials."
+20,true,true,"The endpoint performs an outbound request to an external URL, necessitating an allowlist to prevent unauthorized access to internal or malicious resources."
+21,false,,The feature description does not involve template rendering or the use of template engines.
+22,true,,"The endpoint processes a JWT to identify the current user, which requires verifying the unique identifier claim to ensure correct user association."
+23,true,true,"The feature allows users to upload files, which necessitates storage quotas to prevent resource exhaustion."
+24,false,,Exporting a revenue report is a read-only action that does not constitute a high-value business logic flow requiring multi-user approval.
+25,true,false,An endpoint evaluating user-provided arithmetic expressions is a high-risk input vector that requires logging of potential injection or bypass attempts.
+26,true,true,The endpoint must verify the user's identity via access token claims to ensure the requested invoice belongs to the authenticated customer.
+27,true,,"The endpoint processes a JWT, which should be validated for the correct audience to ensure the token is intended for this specific service."
+28,false,,The feature describes a public access mechanism that does not involve complex contextual or environmental authorization decision-making logic.
+29,true,true,The endpoint must verify that the authenticated user is authorized to access the specific order ID requested using claims from the access token.
+30,true,true,"The endpoint restricts access to specific roles, requiring function-level access control to enforce these permissions."

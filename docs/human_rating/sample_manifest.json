@@ -1,0 +1,13 @@
+{
+ "seed": 4009,
+ "n_requested": 30,
+ "n_drawn": 30,
+ "pool_size": 983,
+ "pool_judge_applies_true": 240,
+ "pool_judge_applies_false": 743,
+ "excluded_pairs": [
+  "drv-01:v5.0.0-10.5.2"
+ ],
+ "descriptions_in_cache": 50,
+ "method": "stratified by the judge's applies (n/2 each), random.Random(seed) over lists sorted by (desc id, requirement id), final order shuffled"
+}

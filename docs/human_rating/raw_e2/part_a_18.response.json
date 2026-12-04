@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The endpoint processes a JWT bearer token, which requires audience validation to ensure the token was intended for the specific client."
+}

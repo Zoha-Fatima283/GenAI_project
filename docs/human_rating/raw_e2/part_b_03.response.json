@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The phrase 'signs in once' confirms that the application performs user authentication, which triggers the requirement to generate a new session token."
+}

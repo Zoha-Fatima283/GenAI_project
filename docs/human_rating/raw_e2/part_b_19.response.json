@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The feature explicitly uses refresh tokens, which are the specific subject of the revocation requirement."
+}

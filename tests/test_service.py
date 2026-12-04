@@ -323,13 +323,21 @@ def test_wrong_requirement_id_and_garbage_results_are_not_trusted(tmp_path):
 
 
 def test_slow_verifier_hits_the_deadline_and_the_rest_still_finish(tmp_path):
+    release = threading.Event()                                          # the slow verifier blocks until the test lets it go (10 s cap)
+
     def slow_first(r, ctx):
         if r.requirement.asvs_id.endswith(".1"):
-            time.sleep(1.0)
+            release.wait(10)
         return satisfied_verifier(r, ctx)
     start = time.time()
-    _, v = run_with_verifier(tmp_path, slow_first, run_timeout_s=0.3)
-    assert time.time() - start < 0.95                                    # did not wait for the slow thread
+    try:
+        _, v = run_with_verifier(tmp_path, slow_first, run_timeout_s=0.3)
+        elapsed = time.time() - start
+    finally:
+        release.set()
+    # If the run had waited for the slow thread it would have taken the full 10 s. Setup, database and HTTP calls on a slow
+    # machine take a few seconds at most, so 5 s separates "did not wait" from "waited" with a wide margin (was a 0.95 s wall-time check).
+    assert elapsed < 5.0
     first, second = v["results"]
     assert first["verdict"] == "Insufficient Evidence" and first["flags"] == ["timeout"]
     assert second["verdict"] == "Satisfied" and v["status"] == "done"

@@ -1,0 +1,13 @@
+{
+ "rater": "e1",
+ "model": "claude-sonnet-5-5",
+ "date": "2026-12-04",
+ "instructions": [
+  "docs/human_rating/instructions_part_a.md",
+  "docs/human_rating/instructions_part_b.md"
+ ],
+ "procedure": "Claude read the Part A sheet (30 items) and saved Part A answers before opening Part B (15 items with the judge's quote). The judge key (judge_key.csv) and gold lists were not opened. Ratings were written by the model itself in one pass, no API call, no retry.",
+ "calls": 0,
+ "failed_calls": 0,
+ "caveat": "e1 had earlier read project code and documents in the same session, including the judge's design and aggregate results; it did not see the judge's answers for these 30 items."
+}

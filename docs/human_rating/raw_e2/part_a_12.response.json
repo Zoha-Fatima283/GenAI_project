@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The requirement specifically addresses delegated access scenarios involving intermediaries or service-to-service calls, which is not described in this single-endpoint feature."
+}

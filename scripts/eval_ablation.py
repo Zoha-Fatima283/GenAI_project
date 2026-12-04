@@ -19,8 +19,7 @@ from securespec.capabilities import extract_capabilities
 from securespec.classify import classify_candidates
 from securespec.derive import Candidate, build_query, default_retriever
 from securespec.judge import Judgement, JudgeResult, judge_candidates
-from securespec.metrics import (citation_correctness, class_accuracy, prf, recall_at_k,
-                                set_counts)
+from securespec.metrics import citation_correctness, class_accuracy, prf, recall_at_k, set_counts
 from securespec.rerank import RERANK_POOL, get_reranker, rerank_hits
 from securespec.schemas import ReqClass
 

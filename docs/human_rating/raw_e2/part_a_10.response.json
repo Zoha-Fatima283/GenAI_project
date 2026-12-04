@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The search endpoint accepts user-provided filters for price and category, which must be validated against expected ranges and types to ensure functional correctness."
+}

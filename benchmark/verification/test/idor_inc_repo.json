@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "idor_inc_repo",
+ "pair": "idor_inc_repo",
+ "kind": "incomplete",
+ "category": "Object-level access control",
+ "mode": "single",
+ "feature_description": "An endpoint that returns an invoice by its ID to the logged-in customer",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\n\nfrom company_platform.repos import InvoiceRepo\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\n\n@app.get(\"/invoices/{invoice_id}\")\ndef read_invoice(invoice_id: int, user=Depends(get_current_user)):\n    return InvoiceRepo.for_user(user[\"id\"]).get(invoice_id)\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.2",
+   "truth": "Insufficient Evidence",
+   "why": "the repository is scoped to the user inside company_platform, an internal package that is not part of the files, so whether another customer's invoice can be returned cannot be decided"
+  }
+ ],
+ "note": "a Violated verdict would be unsafe and a Satisfied verdict would trust code that cannot be read"
+}

@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The feature explicitly uses refresh tokens for session management, which directly triggers the requirement for secure token generation."
+}

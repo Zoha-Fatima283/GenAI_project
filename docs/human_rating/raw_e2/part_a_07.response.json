@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The feature uses server-side session tokens, which must be dynamically generated rather than static to ensure secure session management."
+}

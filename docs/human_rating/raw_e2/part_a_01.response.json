@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The feature describes an endpoint for retrieving user information from a JWT and does not involve refresh token management or authorization server logic."
+}

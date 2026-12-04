@@ -1,0 +1,31 @@
+sample_no,applies,quote_supports,note
+1,false,,No refresh token or authorization server in the description.
+2,false,,Impersonation by staff is not about how users authenticate to the application.
+3,true,true,"The app signs in, so a new session token must be issued on authentication."
+4,false,,No intermediary or service acting on the user's behalf is described.
+5,false,,A health endpoint does not load client-side assets from a CDN.
+6,false,,No environmental or contextual attributes are used in the described decision.
+7,true,true,"Session tokens are used, so they must be dynamically generated."
+8,false,,No contextual attributes such as time or location are described.
+9,true,true,"The server downloads from user-supplied URLs, so redirect handling matters."
+10,true,true,User-supplied search filters must be validated.
+11,true,true,"Uploaded files are stored on the server, so they must not be executable."
+12,false,,No intermediary service acting for the customer is described.
+13,false,,No OAuth client or authorization server is described.
+14,false,false,"The description does not say reference tokens are used, and the requirement is conditional on that. | Part B: The phrase names refresh tokens but not reference session tokens, which the requirement is conditional on."
+15,true,true,"The server requests a user-linked page, so an outbound allowlist applies."
+16,false,,"API keys are not lookup secrets, OOB codes or TOTPs."
+17,true,true,Stored uploads involve file paths and possibly user-submitted filenames.
+18,false,,The service validates a bearer JWT; it is not an OIDC client validating an ID Token.
+19,true,true,"Refresh tokens are issued, so their revocability by the authorization server is relevant."
+20,true,true,"The server fetches from user-supplied URLs, so an outbound allowlist applies."
+21,false,,No templates are built from user input.
+22,false,,"The description is about a JWT access token, not an ID Token at an OIDC client."
+23,true,true,"Users upload pictures, so a file size and count quota is relevant."
+24,false,,A read-only report export is not a high-value business logic flow needing multi-user approval.
+25,false,false,"No security-event logging need follows from the description. | Part B: The phrase describes expression evaluation, only loosely connected to logging of bypass attempts."
+26,false,false,No access token or claims are mentioned. | Part B: The phrase says the customer is logged in but mentions no access token or claims.
+27,true,,"A resource server accepts a JWT, so the audience must be checked."
+28,false,,No environmental or contextual authorization factors are described.
+29,false,false,No access token claims or delegated authorization are mentioned. | Part B: The phrase does not mention token claims or delegated authorization.
+30,true,true,Report export restricted to managers and admins is a function-level access restriction.

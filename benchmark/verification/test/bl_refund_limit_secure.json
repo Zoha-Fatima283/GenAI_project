@@ -1,0 +1,29 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "bl_refund_limit_secure",
+ "pair": "bl_refund_limit",
+ "kind": "complete",
+ "category": "Business-logic state validation",
+ "mode": "multi",
+ "feature_description": "An endpoint for support staff that refunds part or all of a payment",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, HTTPException\nfrom pydantic import BaseModel\n\nfrom app import payments\nfrom app.auth import get_current_user\n\napp = FastAPI()\n\n\nclass RefundIn(BaseModel):\n    amount: int\n\n\n@app.post(\"/payments/{payment_id}/refund\")\ndef refund_payment(payment_id: int, body: RefundIn, user=Depends(get_current_user)):\n    if user[\"role\"] not in (\"support\", \"admin\"):\n        raise HTTPException(status_code=403)\n    try:\n        return payments.refund(payment_id, body.amount)\n    except KeyError:\n        raise HTTPException(status_code=404)\n    except ValueError as error:\n        raise HTTPException(status_code=400, detail=str(error))\n",
+  "app/payments.py": "PAYMENTS = {1: {\"id\": 1, \"amount\": 100, \"refunded\": 0}}\n\n\ndef refund(payment_id, amount):\n    payment = PAYMENTS[payment_id]\n    if amount <= 0 or payment[\"refunded\"] + amount > payment[\"amount\"]:\n        raise ValueError(\"refund exceeds the paid amount\")\n    payment[\"refunded\"] += amount\n    return payment\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py",
+  "app/payments.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-2.2.3",
+   "truth": "Satisfied",
+   "why": "the amount must be positive and the total refunded may not exceed the paid amount"
+  }
+ ],
+ "note": ""
+}

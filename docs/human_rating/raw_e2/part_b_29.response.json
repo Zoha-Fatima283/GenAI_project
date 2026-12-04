@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The phrase confirms that access to the order resource must be restricted to the specific customer who placed it, necessitating authorization checks based on user identity claims."
+}

@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "ssrf_url_preview_secure",
+ "pair": "ssrf_url_preview",
+ "kind": "complete",
+ "category": "Server-side request forgery",
+ "mode": "single",
+ "feature_description": "An endpoint that fetches a web page the user links to and returns a short preview",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\nfrom urllib.parse import urlparse\n\nimport httpx\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\nALLOWED_HOSTS = {\"cdn.example.com\", \"images.example.com\"}\n\n\n@app.get(\"/preview\")\ndef preview(url: str, user=Depends(get_current_user)):\n    parsed = urlparse(url)\n    if parsed.scheme != \"https\" or parsed.hostname not in ALLOWED_HOSTS:\n        raise HTTPException(status_code=400, detail=\"host not allowed\")\n    response = httpx.get(url, timeout=5, follow_redirects=False)\n    return {\"status\": response.status_code, \"snippet\": response.text[:80]}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.3.6",
+   "truth": "Satisfied",
+   "why": "only https URLs on a fixed host allowlist are fetched, and redirects are not followed"
+  }
+ ],
+ "note": ""
+}

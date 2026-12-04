@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The feature describes a single endpoint returning a user profile based on a token, not a multi-service delegation scenario involving an intermediary."
+}

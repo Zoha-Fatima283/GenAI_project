@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The phrase confirms the feature stores files on the server, which is the specific condition addressed by the requirement to prevent execution of uploaded files."
+}

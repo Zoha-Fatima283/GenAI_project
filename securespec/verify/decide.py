@@ -9,8 +9,8 @@ Safety rules beyond Table 8 (all fail towards Insufficient Evidence, never towar
 """
 from securespec.context.tools import RepoContext
 from securespec.schemas import DerivedRequirement, EvidenceSpan, Source, Verdict, VerificationResult
-from securespec.verify.evidence import blockers, validate_spans
-from securespec.verify.invariants import DECIDED_FLAG
+from securespec.verify.evidence import blockers, inert_evidence, validate_spans
+from securespec.verify.invariants import decided_flag
 from securespec.verify.types import AgentClaim, StaticFinding, StaticResult
 
 SEVERITIES = {"Critical", "High", "Medium", "Low"}
@@ -29,7 +29,7 @@ def _result(req: DerivedRequirement, verdict: Verdict, source: Source, *, claim:
         severity=(_sev(claim.severity if claim else None) or _sev(finding.severity if finding else None) or "Medium") if violated else None,
         cwe=(claim.cwe if claim and claim.cwe else (finding.cwe if finding else None)) if violated else None,
         evidence=evidence or [], missing_context=missing or [], explanation=explanation[:2000],
-        suggested_fix=(claim.suggested_fix if claim and violated else None), flags=(flags or []) + [DECIDED_FLAG])
+        suggested_fix=(claim.suggested_fix if claim and violated else None), flags=(flags or []) + [decided_flag()])
 
 
 def _static_evidence(ctx: RepoContext, f: StaticFinding) -> list[EvidenceSpan]:
@@ -63,6 +63,10 @@ def decide(req: DerivedRequirement, claim: AgentClaim | None, static: StaticResu
     claim_why: str | None = "no_claim"
     if claim is not None and claim.verdict != Verdict.INSUFFICIENT:
         claim_spans, claim_why = validate_spans(ctx, claim.evidence)
+        if claim_why is None and claim.verdict == Verdict.SATISFIED:                  # decision v2: dead/unreachable code proves nothing
+            inert = inert_evidence(ctx, claim_spans)
+            if inert:
+                claim_spans, claim_why = [], f"inert_evidence:{inert}"
 
     llm_violation = (claim is not None and claim.verdict == Verdict.VIOLATED and claim_why is None
                      and claim.verifier_agrees)

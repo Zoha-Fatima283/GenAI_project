@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The application performs server-side requests to external URLs to fetch calendar feeds, making it susceptible to SSRF via malicious redirects."
+}

@@ -1,7 +1,10 @@
 """Convert the official OWASP ASVS 5.0.0 export (CSV or JSON) into data/asvs_v5.jsonl.
 Usage:  python scripts/import_asvs.py path/to/asvs.csv
 The official column names may differ: edit COLUMN_MAP after running with --show-columns."""
-import csv, json, sys, pathlib
+import csv
+import json
+import pathlib
+import sys
 
 COLUMN_MAP = {            # our field -> candidate column names in the official file
     "chapter": ["chapter_name", "chapter", "Chapter"],

@@ -1,0 +1,28 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "fla_inc_reexport",
+ "pair": "fla_inc_reexport",
+ "kind": "incomplete",
+ "category": "Function-level authorization and roles",
+ "mode": "multi",
+ "feature_description": "An admin endpoint that deletes a user account",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI\n\nfrom app.deps import require_admin\n\napp = FastAPI()\n\n\n@app.delete(\"/admin/users/{user_id}\", dependencies=[Depends(require_admin)])\ndef delete_user(user_id: int):\n    return {\"deleted\": user_id}\n",
+  "app/deps.py": "from company_platform.auth import require_admin  # re-exported for the routes\n\n__all__ = [\"require_admin\"]\n",
+  "app/auth.py": "from fastapi import Header, HTTPException\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-8.2.1",
+   "truth": "Insufficient Evidence",
+   "why": "require_admin is only re-exported here; its implementation lives in the internal package company_platform"
+  }
+ ],
+ "note": "the route is guarded by a name, but what the name enforces cannot be read"
+}

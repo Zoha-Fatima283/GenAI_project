@@ -11,7 +11,7 @@ from celery import Celery
 from sqlalchemy.orm import sessionmaker
 
 from securespec.config import settings as app_settings
-from securespec.github_client import GitHubClient, build_token_provider
+from securespec.github_client import GitHubClient, build_token_provider, installation_id_from
 from securespec.service import db, jobs
 from securespec.service.settings import ServiceSettings
 
@@ -45,7 +45,7 @@ def get_deps() -> jobs.Deps:
                                   github_private_key_path=svc.github_private_key_path)
     return jobs.Deps(session_factory=sessionmaker(engine, expire_on_commit=False), settings=svc,
                      derive=jobs.default_derive, verifier=verifier, verifier_warning=warning,
-                     github_client_factory=lambda: GitHubClient(build_token_provider(creds)))
+                     github_client_factory=lambda: GitHubClient(build_token_provider(creds, installation_id_from(svc.github_installation_id))))
 
 
 @celery_app.task(name="securespec.derive_run", soft_time_limit=int(svc.derive_timeout_s),

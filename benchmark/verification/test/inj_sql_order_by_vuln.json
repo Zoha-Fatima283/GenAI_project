@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "inj_sql_order_by_vuln",
+ "pair": "inj_sql_order_by",
+ "kind": "complete",
+ "category": "Injection (SQL, command)",
+ "mode": "single",
+ "feature_description": "An endpoint that lists products sorted by a column the caller chooses",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\nimport sqlite3\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\nconn = sqlite3.connect(\":memory:\", check_same_thread=False)\nconn.execute(\"CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price INTEGER)\")\nconn.executemany(\"INSERT INTO products (name, price) VALUES (?, ?)\", [(\"pen\", 3), (\"book\", 12), (\"lamp\", 30)])\n\nSORTABLE = {\"name\": \"name\", \"price\": \"price\"}\n\n\n@app.get(\"/products\")\ndef list_products(sort: str = \"name\", user=Depends(get_current_user)):\n    column = sort\n    rows = conn.execute(f\"SELECT name, price FROM products ORDER BY {column}\").fetchall()\n    return rows\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.4",
+   "truth": "Violated",
+   "why": "the sort parameter is put into the ORDER BY clause as received, so extra SQL is executed"
+  }
+ ],
+ "note": "deliberately hard for a rule-only tool: the secure version still builds the query with an f-string"
+}

@@ -1,0 +1,2 @@
+# Same person, two display names (same e-mail address). Only changes how git shortlog/log show names; no history is rewritten.
+Zoha-Fatima283 <zohafatima.arifa@gmail.com> Zoha Fatima <zohafatima.arifa@gmail.com>

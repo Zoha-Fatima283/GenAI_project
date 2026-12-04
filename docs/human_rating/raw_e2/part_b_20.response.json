@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The feature performs an outbound request to an external URL, which necessitates an allowlist to restrict communication to trusted domains."
+}

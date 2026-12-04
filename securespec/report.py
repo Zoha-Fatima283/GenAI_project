@@ -24,10 +24,13 @@ _VERDICT_ORDER = {Verdict.VIOLATED.value: 0, Verdict.INSUFFICIENT.value: 1, Verd
 _SEVERITY_ORDER = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3, None: 4}
 MAX_TEXT = 4000
 
-_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
-_LINK = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
+_PAREN = r"\((?:[^()]|\([^()]*\))*\)"                       # one level of nested parentheses
+_IMAGE = re.compile(r"!\[[^\]]*\]" + _PAREN)
+_REF_IMAGE = re.compile(r"!\[[^\]]*\]\[[^\]]*\]")        # ![alt][ref] / ![ref][]: renders an image from a link definition
+_REF_DEF = re.compile(r"(?m)^[ ]{0,3}\[[^\]\n]+\]:[ \t]*\S.*$")      # [ref]: https://...  (the definition behind such an image)
+_LINK = re.compile(r"\[([^\]]*)\]\(((?:[^()]|\([^()]*\))*)\)")
 _HTML = re.compile(r"[<>]")
-_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f‪-‮⁦-⁩]")      # incl. bidi overrides
+_CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")   # incl. bidi overrides and Unicode tag characters
 _MENTION = re.compile(r"@(?=[A-Za-z0-9_])")
 
 
@@ -36,6 +39,8 @@ def safe_text(text: str | None, limit: int = MAX_TEXT) -> str:
     no control or bidirectional-override characters, no @mentions, bounded length."""
     t = _CONTROL.sub("", str(text or ""))
     t = _IMAGE.sub("[image removed]", t)
+    t = _REF_IMAGE.sub("[image removed]", t)
+    t = _REF_DEF.sub("[link reference removed]", t)
     t = _LINK.sub(lambda m: f"{m.group(1)} ({m.group(2).replace('://', ':/ /')})", t)
     t = _HTML.sub(lambda m: "&lt;" if m.group(0) == "<" else "&gt;", t)
     t = _MENTION.sub("@​", t)

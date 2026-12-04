@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The application uses refresh tokens to maintain sessions, which must be revocable to mitigate risks associated with stolen credentials."
+}

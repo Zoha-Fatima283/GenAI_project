@@ -1,19 +1,19 @@
 """Ask the LLM to propose capability tags + verifiability for each ASVS requirement.
 Output: data/asvs_tagged.jsonl. A human must review L1/L2 code-verifiable rows afterwards."""
-import json, sys
-from typing import List
 from pydantic import BaseModel
+
 from securespec.asvs_index import load_asvs
 from securespec.llm import generate_structured
 from securespec.taxonomy import CAPABILITIES, VERIFIABILITY, validate_tags
 
+
 class Item(BaseModel):
     asvs_id: str
-    capability_tags: List[str]
+    capability_tags: list[str]
     verifiability: str
 
 class Batch(BaseModel):
-    items: List[Item]
+    items: list[Item]
 
 SYSTEM = ("You classify OWASP ASVS requirements. For each requirement choose capability tags "
           f"ONLY from {CAPABILITIES} (empty list if none apply) and a verifiability class from "

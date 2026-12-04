@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The phrase explicitly restricts access to specific roles, which directly necessitates function-level access control."
+}

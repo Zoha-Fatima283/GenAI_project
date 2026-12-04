@@ -12,7 +12,8 @@ import uuid
 from contextlib import asynccontextmanager
 from typing import Literal
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response, Security
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
@@ -170,7 +171,9 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
             db.Base.metadata.create_all(engine)          # dev and tests; production uses `alembic upgrade head`
         yield
 
-    app = FastAPI(title="Ship It?", version="0.1", lifespan=lifespan)
+    prod = settings.environment == "production"
+    app = FastAPI(title="Ship It?", version="0.1", lifespan=lifespan,
+                  docs_url=None if prod else "/docs", redoc_url=None if prod else "/redoc", openapi_url=None if prod else "/openapi.json")
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
     app.add_middleware(RequestIdMiddleware)
     key = settings.service_api_key.get_secret_value()
@@ -179,11 +182,18 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
         with session_factory() as s:
             yield s
 
-    def require_key(x_api_key: str | None = Header(default=None)):
+    api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False,
+                                  description="Required on every /runs and /stats call when SERVICE_API_KEY is set on the server.")
+
+    def require_key(x_api_key: str | None = Security(api_key_header)):
         if key and not (x_api_key and hmac.compare_digest(x_api_key.encode(), key.encode())):
             raise HTTPException(401, "missing or invalid API key")
 
-    router = APIRouter(prefix="/runs", dependencies=[Depends(require_key)])
+    NOT_FOUND = {404: {"description": "run not found"}}
+    CONFLICT = {409: {"description": "the run is in a state that does not allow this"}}
+    router = APIRouter(prefix="/runs", dependencies=[Depends(require_key)],
+                       responses={401: {"description": "missing or invalid X-API-Key (only when the server has a key)"},
+                                  429: {"description": "rate limit, or the daily model-spend cap of the deployment"}})
 
     def locked(s: Session, run_id: str) -> db.Run:
         run = s.execute(select(db.Run).where(db.Run.id == run_id).with_for_update()).scalar_one_or_none()
@@ -253,7 +263,8 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
             raise HTTPException(422, "unexpected pull request")
         run_id = str(uuid.uuid4())
         s.add(db.Run(id=run_id, status=db.QUEUED, mode="pull_request", description=req.feature_description, target_level=1,
-                     pr_url=req.pr_url, assumptions=[], warnings=["created by a GitHub webhook: confirm the requirements in the interface"]))
+                     pr_url=req.pr_url, assumptions=[], post_review=True,      # allowed repositories only; the review is COMMENT-only
+                     warnings=["created by a GitHub webhook: confirm the requirements in the interface"]))
         db.add_event(s, run_id, "created", "webhook")
         s.commit()
         dispatch(dispatcher.derive, run_id, s)
@@ -273,7 +284,7 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
             raise HTTPException(503, "database unavailable") from None
         return {"status": "ready"}
 
-    @router.post("", status_code=202, response_model=CreatedRun)
+    @router.post("", status_code=202, response_model=CreatedRun, responses={413: {"description": "request body too large"}, 503: {"description": "job queue unavailable"}})
     def create_run(req: CreateRunRequest, s: Session = Depends(get_session), _rate: None = Depends(limit_rate)):
         run_id = str(uuid.uuid4())
         s.add(db.Run(id=run_id, status=db.QUEUED, mode="snippet" if req.code else "pull_request",
@@ -298,7 +309,7 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
                                   created_at=db.iso(r.created_at), counts=counts))
         return out
 
-    @router.get("/{run_id}", response_model=RunView)
+    @router.get("/{run_id}", response_model=RunView, responses=NOT_FOUND)
     def get_run(run_id: str, s: Session = Depends(get_session)):
         run = s.get(db.Run, run_id)
         if run is None:
@@ -306,7 +317,7 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
         return view(run)
 
     @router.get("/{run_id}/report", response_model=Report,
-                responses={200: {"content": {"text/markdown": {}}}})
+                responses={200: {"content": {"text/markdown": {}}}, **NOT_FOUND, **CONFLICT})
     def get_report(run_id: str, format: Literal["json", "markdown"] = Query(default="json"),
                    s: Session = Depends(get_session)):
         run = s.get(db.Run, run_id)
@@ -319,7 +330,7 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
             return Response(render_markdown(report), media_type="text/markdown; charset=utf-8")
         return report
 
-    @router.post("/{run_id}/feedback", status_code=204)
+    @router.post("/{run_id}/feedback", status_code=204, responses={**NOT_FOUND, **CONFLICT})
     def give_feedback(run_id: str, req: FeedbackRequest, s: Session = Depends(get_session)):
         run = s.get(db.Run, run_id)
         if run is None:
@@ -338,14 +349,14 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
         s.commit()
         return Response(status_code=204)
 
-    @router.get("/{run_id}/events", response_model=list[EventView])
+    @router.get("/{run_id}/events", response_model=list[EventView], responses=NOT_FOUND)
     def get_events(run_id: str, s: Session = Depends(get_session)):
         if s.get(db.Run, run_id) is None:
             raise HTTPException(404, "run not found")
         rows = s.execute(select(db.RunEvent).where(db.RunEvent.run_id == run_id).order_by(db.RunEvent.id)).scalars()
         return [EventView(time=db.iso(e.time), kind=e.kind, detail=e.detail) for e in rows]
 
-    @router.post("/{run_id}/edit", response_model=RunView)
+    @router.post("/{run_id}/edit", response_model=RunView, responses={**NOT_FOUND, **CONFLICT})
     def edit_requirements(run_id: str, req: EditRequest, s: Session = Depends(get_session)):
         run = locked(s, run_id)
         dr = derivation_of(run)
@@ -361,7 +372,7 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
         s.commit()
         return view(run)
 
-    @router.post("/{run_id}/confirm", status_code=202, response_model=RunView)
+    @router.post("/{run_id}/confirm", status_code=202, response_model=RunView, responses={**NOT_FOUND, **CONFLICT, 503: {"description": "job queue unavailable"}})
     def confirm_requirements(run_id: str, req: ConfirmRequest = ConfirmRequest(), s: Session = Depends(get_session)):
         check_daily_cap(s)
         run = locked(s, run_id)
@@ -384,7 +395,7 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
         s.refresh(run)
         return view(run)
 
-    @router.delete("/{run_id}", status_code=204)
+    @router.delete("/{run_id}", status_code=204, responses={**NOT_FOUND, **CONFLICT})
     def delete_run(run_id: str, s: Session = Depends(get_session)):
         run = locked(s, run_id)
         if run.status in (db.DERIVING, db.VERIFYING):

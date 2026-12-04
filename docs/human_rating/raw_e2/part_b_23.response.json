@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The feature allows users to upload files, which necessitates the enforcement of size and quantity quotas to prevent storage exhaustion."
+}

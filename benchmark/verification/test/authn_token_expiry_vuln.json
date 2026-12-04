@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "authn_token_expiry_vuln",
+ "pair": "authn_token_expiry",
+ "kind": "complete",
+ "category": "Broken authentication (tokens, passwords)",
+ "mode": "single",
+ "feature_description": "An endpoint that returns the current user from a JWT that carries an expiry claim",
+ "files": {
+  "app/main.py": "import os\n\nimport jwt\nfrom fastapi import Depends, FastAPI, Header, HTTPException\n\napp = FastAPI()\nSECRET = os.environ[\"JWT_SECRET\"]\n\n\ndef current_claims(authorization: str = Header(default=\"\")):\n    token = authorization.removeprefix(\"Bearer \").strip()\n    try:\n        return jwt.decode(token, SECRET, algorithms=[\"HS256\"], options={\"verify_exp\": False})\n    except jwt.PyJWTError:\n        raise HTTPException(status_code=401, detail=\"invalid token\")\n\n\n@app.get(\"/me\")\ndef me(claims=Depends(current_claims)):\n    return {\"user\": claims[\"sub\"]}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-9.2.1",
+   "truth": "Violated",
+   "why": "expiry checking is switched off, so an expired token is still accepted"
+  }
+ ],
+ "note": ""
+}

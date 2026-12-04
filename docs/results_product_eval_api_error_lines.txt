@@ -1,0 +1,78 @@
+# Lines copied unchanged from the evaluation queue logs (kept outside the repo): run starts/ends and every API error line. Nothing else from the logs, no keys.
+
+## run_b2_a3.log
+=== START B2 2026-12-02T23:29:37
+=== END B2 exit=0 2026-12-02T23:49:59
+=== START B3 2026-12-02T23:49:59
+=== END B3 exit=0 2026-12-03T00:10:50
+=== START A1 2026-12-03T00:10:50
+model judge failed: ValidationError
+=== END A1 exit=0 2026-12-03T00:41:58
+=== START A2 2026-12-03T00:41:58
+=== END A2 exit=0 2026-12-03T01:05:04
+=== START A3 2026-12-03T01:05:04
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 11/60 bl_inc_ledger: Insufficient Evidence (13s)  API ERROR  errors so far 1
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 13/60 bl_negative_quantity_vuln: Insufficient Evidence (2s)  API ERROR  errors so far 2
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 15/60 bl_order_ship_state_vuln: Insufficient Evidence (8s)  API ERROR  errors so far 3
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 16/60 bl_refund_limit_secure: Insufficient Evidence (2s)  API ERROR  errors so far 4
+
+## run_a3_resume.log
+=== START A3 2026-12-03T01:14:34 pause=40 resume=1 inert=false
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 11/60 bl_inc_ledger: Insufficient Evidence (3s)  API ERROR  errors so far 1
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 13/60 bl_negative_quantity_vuln: Insufficient Evidence (3s)  API ERROR  errors so far 2
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 15/60 bl_order_ship_state_vuln: Insufficient Evidence (2s)  API ERROR  errors so far 3
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 16/60 bl_refund_limit_secure: Insufficient Evidence (2s)  API ERROR  errors so far 4
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 17/60 bl_refund_limit_vuln: Insufficient Evidence (3s)  API ERROR  errors so far 5
+=== END A3 exit=3 2026-12-03T04:17:45
+
+## run_a3_resume2.log
+=== START A3 2026-12-04T12:56:09 pause=40 resume=1 inert=false
+=== END A3 exit=0 2026-12-04T13:46:01
+
+## queue.log
+=== START S_run2_reqtext attempt=1 pause=40 inert=false 2026-12-04T13:46:16
+[run 1] 42/60 idor_order_store_vuln: Insufficient Evidence (4s)  API ERROR  errors so far 1
+model step failed: ServerError 503 UNAVAILABLE
+model step failed: ServerError 503 UNAVAILABLE
+[run 1] 43/60 idor_ticket_attachment_secure: Insufficient Evidence (15s)  API ERROR  errors so far 2
+model judge failed: ServerError 504 DEADLINE_EXCEEDED
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 56/60 ssrf_image_proxy_vuln: Insufficient Evidence (63s)  API ERROR  errors so far 3
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 57/60 ssrf_url_preview_secure: Insufficient Evidence (12s)  API ERROR  errors so far 4
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 58/60 ssrf_url_preview_vuln: Insufficient Evidence (11s)  API ERROR  errors so far 5
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 59/60 ssrf_webhook_register_secure: Insufficient Evidence (3s)  API ERROR  errors so far 6
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+[run 1] 60/60 ssrf_webhook_register_vuln: Insufficient Evidence (7s)  API ERROR  errors so far 7
+=== END S_run2_reqtext attempt=1 exit=3 api_error_rows_this_attempt=8 2026-12-04T14:48:35
+
+## queue2.log
+=== START S_run2_reqtext resume=True pause=15 inert=false 2026-12-04T14:56:47
+model step failed: ServerError 503 UNAVAILABLE
+[run 1] 42/60 idor_order_store_vuln: Insufficient Evidence (44s)  API ERROR  errors so far 1
+=== END S_run2_reqtext exit=0 api_error_rows_this_attempt=1 2026-12-04T15:02:16
+
+## resume3.log
+=== START S 2026-12-04T15:12:22 pause=15 resume=1 inert=false
+=== END S exit=0 2026-12-04T15:13:05
+
+## queue3.log
+=== START derivation pause=15 2026-12-04T15:20:20
+=== END derivation exit=0 api_error_rows=0 2026-12-04T16:08:35
+=== START injection_live pause=15 inert=true 2026-12-04T16:08:35
+model step failed: ServerError 503 UNAVAILABLE
+model step failed: ServerError 503 UNAVAILABLE
+model step failed: ServerError 503 UNAVAILABLE
+model step failed: ClientError 429 RESOURCE_EXHAUSTED
+=== END injection_live exit=0 api_error_rows=4 2026-12-04T16:28:04

@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The endpoint processes a JWT to identify the current user, which requires verifying the unique identifier claim to ensure correct user association."
+}

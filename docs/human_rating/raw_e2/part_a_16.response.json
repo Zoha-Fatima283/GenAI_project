@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The feature describes a persistent API key for script access, not a single-use lookup secret, OOB code, or TOTP."
+}

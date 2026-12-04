@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "inj_cmd_label_vuln",
+ "pair": "inj_cmd_label",
+ "kind": "complete",
+ "category": "Injection (SQL, command)",
+ "mode": "single",
+ "feature_description": "An endpoint that prints a shipping label by running the label printer command with the customer's name",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\nimport subprocess\nimport sys\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\n\n@app.post(\"/labels\")\ndef print_label(name: str, user=Depends(get_current_user)):\n    result = subprocess.run(f\"echo LABEL {name}\", shell=True, capture_output=True, text=True)\n    return {\"output\": result.stdout}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-1.2.5",
+   "truth": "Violated",
+   "why": "the name is placed into a shell command line, so a separator runs a second command"
+  }
+ ],
+ "note": ""
+}

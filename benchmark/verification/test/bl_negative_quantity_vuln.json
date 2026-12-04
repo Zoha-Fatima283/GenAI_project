@@ -1,0 +1,26 @@
+{
+ "split": "test",
+ "assumptions": [],
+ "source": "ai-drafted",
+ "label_status": "labelled by an AI assistant only (no independent human labellers; no inter-annotator agreement)",
+ "id": "bl_negative_quantity_vuln",
+ "pair": "bl_negative_quantity",
+ "kind": "complete",
+ "category": "Business-logic state validation",
+ "mode": "single",
+ "feature_description": "An endpoint that adds an item and a quantity to the shopping cart and returns the cart total",
+ "files": {
+  "app/main.py": "from fastapi import Depends, FastAPI, Header, HTTPException\nfrom pydantic import BaseModel, Field\n\napp = FastAPI()\n\nTOKENS = {\n    \"tok-alice\": {\"id\": 1, \"role\": \"user\"},\n    \"tok-bob\": {\"id\": 2, \"role\": \"user\"},\n    \"tok-mia\": {\"id\": 3, \"role\": \"manager\"},\n    \"tok-sam\": {\"id\": 4, \"role\": \"support\"},\n    \"tok-admin\": {\"id\": 9, \"role\": \"admin\"},\n}\n\n\ndef get_current_user(authorization: str = Header(default=\"\")):\n    user = TOKENS.get(authorization.removeprefix(\"Bearer \").strip())\n    if user is None:\n        raise HTTPException(status_code=401, detail=\"not authenticated\")\n    return user\n\nPRICES = {\"pen\": 3, \"book\": 12}\nCART = []\n\n\nclass CartItem(BaseModel):\n    sku: str\n    quantity: int\n\n\n@app.post(\"/cart/items\")\ndef add_item(item: CartItem, user=Depends(get_current_user)):\n    if item.sku not in PRICES:\n        raise HTTPException(status_code=404)\n    CART.append({\"sku\": item.sku, \"quantity\": item.quantity})\n    total = sum(PRICES[line[\"sku\"]] * line[\"quantity\"] for line in CART)\n    return {\"total\": total}\n"
+ },
+ "changed": [
+  "app/main.py"
+ ],
+ "requirements": [
+  {
+   "asvs_id": "v5.0.0-2.2.1",
+   "truth": "Violated",
+   "why": "the quantity is any integer, so a negative quantity lowers the total below zero"
+  }
+ ],
+ "note": ""
+}

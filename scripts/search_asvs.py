@@ -1,4 +1,5 @@
 import argparse
+
 from securespec.derive import load_knowledge_base
 
 p = argparse.ArgumentParser()

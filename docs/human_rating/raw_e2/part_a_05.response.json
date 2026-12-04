@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The feature is a backend health check endpoint and does not involve hosting or loading client-side assets."
+}

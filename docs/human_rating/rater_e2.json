@@ -1,0 +1,21 @@
+{
+ "rater": "e2",
+ "kind": "AI rater (Gemini) used instead of a human rater with the teacher's approval",
+ "model": "gemini-3.1-flash-lite",
+ "calls": 45,
+ "failed_calls": 0,
+ "parts": {
+  "a": {
+   "date": "2026-12-04",
+   "items": 30,
+   "failed": 0,
+   "instructions_sha256": "3a424113cac9470b"
+  },
+  "b": {
+   "date": "2026-12-04",
+   "items": 15,
+   "failed": 0,
+   "instructions_sha256": "7453b88319447d98"
+  }
+ }
+}

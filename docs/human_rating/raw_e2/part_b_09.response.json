@@ -1,0 +1,4 @@
+{
+  "supports": false,
+  "reason": "The phrase indicates the server performs a download but does not provide information regarding the handling of HTTP redirects."
+}
