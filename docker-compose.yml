@@ -26,7 +26,7 @@ services:
       retries: 12
 
   api:
-    build: .
+    build: { context: ., dockerfile: Dockerfile.api }
     env_file: .env
     environment: &service-env
       DATABASE_URL: postgresql+psycopg://secure:secure@db:5432/securespec
@@ -44,7 +44,7 @@ services:
       retries: 6
 
   worker:
-    build: .
+    build: { context: ., dockerfile: Dockerfile.api }
     command: ["celery", "-A", "securespec.service.worker", "worker", "--loglevel=INFO", "--concurrency=2"]
     env_file: .env
     environment: *service-env
