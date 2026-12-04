@@ -77,9 +77,16 @@ def _catalog_entry(asvs_id: str) -> AsvsRequirement | None:
     global _ASVS_TEXT
     if _ASVS_TEXT is None:
         from securespec.asvs_index import load_asvs
-        root = Path(__file__).resolve().parents[2]
-        _ASVS_TEXT = {r.asvs_id: r for r in load_asvs(root / "data" / "asvs_v5.jsonl")}
+        _ASVS_TEXT = {r.asvs_id: r for r in load_asvs(catalog_path(Path(__file__).resolve().parents[2]))}
     return _ASVS_TEXT.get(asvs_id)
+
+
+def catalog_path(root: Path) -> Path:
+    """data/asvs_v5.jsonl is gitignored (made by scripts/import_asvs.py); a clean checkout only has the tracked data/asvs_tagged.jsonl.
+    The requirement wording is identical in both files (checked for every id the benchmark uses; they differ only in capability_tags,
+    which verification never reads), so the tracked file is the fallback."""
+    full = root / "data" / "asvs_v5.jsonl"
+    return full if full.exists() else root / "data" / "asvs_tagged.jsonl"
 
 
 def derived(asvs_id: str, text: str = "") -> DerivedRequirement:

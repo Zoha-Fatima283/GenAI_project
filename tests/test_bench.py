@@ -122,10 +122,26 @@ def test_b1_on_dev_finds_the_pattern_vulnerabilities_but_cannot_see_authorisatio
 def test_benchmark_requirements_carry_their_asvs_text(monkeypatch):
     """Regression: S run 1 and the baselines once got the bare id as requirement text. The catalog text is the default;
     BENCH_REQ_TEXT=id reproduces the old behaviour."""
-    from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "benchmark" / "verification"
     ids = {r.asvs_id for split in ("dev", "test") for it in bench.load_items(root, split) for r in it.requirements}
     for asvs_id in ids:
         assert bench.derived(asvs_id).requirement.text.startswith("Verify"), asvs_id
     monkeypatch.setenv("BENCH_REQ_TEXT", "id")
     assert bench.derived("v5.0.0-9.1.1").requirement.text == "v5.0.0-9.1.1"
+
+
+def test_catalog_text_falls_back_to_the_tracked_file_on_a_clean_checkout(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "asvs_tagged.jsonl").write_text('{"asvs_id": "x"}\n', encoding="utf-8")
+    assert bench.catalog_path(tmp_path).name == "asvs_tagged.jsonl"
+    (tmp_path / "data" / "asvs_v5.jsonl").write_text('{"asvs_id": "x"}\n', encoding="utf-8")
+    assert bench.catalog_path(tmp_path).name == "asvs_v5.jsonl"
+
+
+def test_tracked_catalog_has_the_same_requirement_text_as_the_full_one_when_both_exist():
+    root = Path(bench.__file__).resolve().parents[2]
+    full = root / "data" / "asvs_v5.jsonl"
+    if not full.exists():
+        pytest.skip("the full catalog is not in this checkout")
+    read = lambda p: {json.loads(x)["asvs_id"]: json.loads(x)["text"] for x in p.read_text(encoding="utf-8").splitlines() if x.strip()}  # noqa: E731
+    assert read(full) == read(root / "data" / "asvs_tagged.jsonl")
