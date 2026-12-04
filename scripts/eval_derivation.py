@@ -126,7 +126,22 @@ def main():
     lines += [f"| {name} | {val:.3f} | {tgt} |" for name, val, tgt in rows]
     from securespec.config import settings
     table = "\n".join(lines) + (f"\n\n{n} descriptions, rerank={args.rerank}, top-{TOP_K}. Model for capabilities and judge: "
-                                f"{settings.llm_model}. Gold lists were written by an AI assistant (no human labellers).")
+                                f"{settings.llm_model}. Gold lists were written by an AI assistant (no human labellers).\n\n"
+                                "## Which parts of these numbers depend on an LLM\n\n"
+                                "The **applicability judge is an LLM** (it is not a matcher against the gold list). For each of the top-20 candidate "
+                                "requirements it answers `applies` yes/no, gives a reason and quotes a trigger phrase from the description. "
+                                "Deterministic code then drops unknown or duplicate IDs and checks that the quoted phrase appears verbatim in the description; "
+                                "the classifier (no LLM) assigns Mandatory/Recommended/Not applicable from level, verifiability, capability overlap and "
+                                "a cap of 12 Mandatory. The comparison with the gold list is plain set arithmetic.\n\n"
+                                "| Metric | Depends on |\n|---|---|\n"
+                                "| Recall@10, Recall@20 | capability extraction (LLM, sets the tag filter) and the retriever (deterministic); **not** the judge |\n"
+                                "| Mandatory precision, recall, F1 (micro and per description) | the judge's `applies` and quoted phrase (LLM) plus the deterministic classifier |\n"
+                                "| Mandatory vs Recommended accuracy | the same as above |\n"
+                                "| Valid-ID rate | the judge's output, checked by code: measures whether the LLM invents IDs |\n"
+                                "| Citation correctness | the judge's quoted phrase, checked by code: it only shows that the quote exists in the description, "
+                                "**not** that it justifies the requirement |\n\n"
+                                "Not done: no sample of judge decisions has been rated by a human. The gold lists are AI-written, so these numbers compare "
+                                "one AI output with another; only a human rating of a sample of `applies` decisions and trigger phrases would be independent.")
     print(table)
     if args.write:
         Path(args.write).parent.mkdir(parents=True, exist_ok=True)
