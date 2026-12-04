@@ -18,4 +18,6 @@ sample_no,applies,quote_supports,note
 17,true,,"The feature involves storing user-uploaded files on the server, which requires secure file path creation to prevent path traversal."
 18,false,,"The requirement specifies client-side validation of OpenID Connect ID tokens, whereas the feature describes a server-side endpoint."
 19,true,,"The feature uses refresh tokens, which require revocation functionality as specified in the requirement."
+22,true,,"The endpoint identifies and returns the current user based on claims within a JWT, making unique user identification controls applicable."
+23,true,,"The feature involves user file uploads, which require file size and quantity limits to prevent storage exhaustion."
 30,true,,"The feature restricts access to specific roles (managers and admins), requiring function-level access control."

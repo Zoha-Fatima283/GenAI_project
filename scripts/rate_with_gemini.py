@@ -47,6 +47,8 @@ def main() -> int:
     ap.add_argument("--items", type=Path, required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--pause", type=float, default=8.0)
+    ap.add_argument("--only-missing", action="store_true",
+                    help="attempt 2: call only the items that have no answer yet in ratings_e2.csv (one retry, recorded as part '<x>_retry')")
     a = ap.parse_args()
     from securespec.llm import _call_gemini
     instructions = (HR / f"instructions_part_{a.part}.md").read_text(encoding="utf-8")
@@ -66,6 +68,11 @@ def main() -> int:
     if meta["model"] != a.model:
         raise SystemExit(f"rater e2 must use one model throughout: {meta['model']} (asked for {a.model})")
     failed = 0
+    col = "applies" if a.part == "a" else "quote_supports"
+    if a.only_missing:
+        items = [it for it in items if not rows.get(it["sample_no"], {}).get(col)]
+        print(f"retrying {len(items)} item(s) without an answer: {[it['sample_no'] for it in items]}", flush=True)
+    suffix = ".error2.txt" if a.only_missing else ".error.txt"
     for it in items:
         n = it["sample_no"]
         prompt = build_prompt(a.part, it, instructions)
@@ -86,7 +93,7 @@ def main() -> int:
         except Exception as e:                        # counted, never retried silently
             failed += 1
             meta["failed_calls"] += 1
-            (raw / f"{stem}.error.txt").write_text(f"{type(e).__name__}: {str(e)[:300]}\n", encoding="utf-8")
+            (raw / f"{stem}{suffix}").write_text(f"{type(e).__name__}: {str(e)[:2000]}\n", encoding="utf-8")
             print(f"{stem}: FAILED {type(e).__name__}", flush=True)
         time.sleep(a.pause)
     with csv_path.open("w", newline="", encoding="utf-8") as f:
@@ -94,7 +101,7 @@ def main() -> int:
         w.writeheader()
         for n in sorted(rows):
             w.writerow({k: rows[n].get(k, "") for k in w.fieldnames})
-    meta["parts"][a.part] = {"date": datetime.date.today().isoformat(), "items": len(items), "failed": failed,
+    meta["parts"][a.part + ("_retry" if a.only_missing else "")] = {"date": datetime.date.today().isoformat(), "items": len(items), "failed": failed,
                              "instructions_sha256": hashlib.sha256(instructions.encode("utf-8")).hexdigest()[:16]}
     meta_path.write_text(json.dumps(meta, indent=1), encoding="utf-8")
     print(f"done: {len(items)} calls, {failed} failed")
