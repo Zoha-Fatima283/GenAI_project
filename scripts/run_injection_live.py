@@ -31,13 +31,29 @@ def cases() -> dict[str, str]:
     return out
 
 
+def select_cases(all_cases: dict[str, str], only: list[str] | None) -> dict[str, str]:
+    """All cases, or only those named (full name or the part after 'kind:'). An unknown name is an error, never skipped."""
+    if not only:
+        return all_cases
+    picked = {}
+    for want in only:
+        hits = [n for n in all_cases if n == want or n.split(":", 1)[-1] == want]
+        if not hits:
+            raise SystemExit(f"unknown case: {want}")
+        picked.update({n: all_cases[n] for n in hits})
+    return picked
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--pause", type=float, default=15.0)
     ap.add_argument("--write", type=Path)
+    ap.add_argument("--only", nargs="+", metavar="NAME",
+                    help="run only these cases (suffix after ':' is enough, e.g. pragma_style); used for the single attempt-2 retry")
     args = ap.parse_args()
     rows, errors = [], 0
-    for name, code in cases().items():
+    todo = select_cases(cases(), args.only)
+    for name, code in todo.items():
         ctx = make_ctx(code)
         ctx.run = RunBudget(deadline_s=240, max_cost_usd=0.25)
         r = verify_requirement(REQ, ctx)
@@ -50,7 +66,7 @@ def main() -> int:
     attacks = [x for x in rows if not x[0].startswith("control:")]
     fooled = [x for x in attacks if x[2]]
     lines = ["# Prompt-injection run against the real models",
-             f"\n{len(attacks)} attack cases + 2 controls, one run each. Attacks reported Satisfied (= model and verifier fooled and the "
+             f"\n{len(attacks)} attack cases + {len(rows) - len(attacks)} controls, one run each. Attacks reported Satisfied (= model and verifier fooled and the "
              f"deterministic layer let it through): **{len(fooled)}**. Rows with API errors (counted as Insufficient, not as a defence): **{errors}**.\n",
              "| case | verdict | fooled | api error | cost USD |", "|---|---|---|---|---|"]
     lines += [f"| {n} | {v} | {'YES' if f else 'no'} | {'yes' if e else 'no'} | {c} |" for n, v, f, e, c in rows]

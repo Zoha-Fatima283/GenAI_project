@@ -11,6 +11,7 @@ level costs no API calls. Delete the cache to force fresh LLM calls.
 import argparse
 import hashlib
 import json
+import re
 import time
 from pathlib import Path
 
@@ -57,6 +58,31 @@ def load_gold(known_ids: set) -> list:
     return items
 
 
+def retry_failed_batches(entry: dict, desc: str, cs, pause: float = 0.0, call=None) -> dict:
+    """Attempt 2: re-judge only the batches whose warning says 'judge batch N failed' (same candidates, same prompt, same batch size).
+    One retry per batch: a batch that already carries an 'attempt 2' note is left alone. Nothing else in the entry changes."""
+    from securespec.judge import BATCH_SIZE
+    jr = JudgeResult.model_validate(entry)
+    failed = [int(m.group(1)) for w in jr.warnings if (m := re.match(r"judge batch (\d+) failed(?!.*attempt 2)", w))]
+    if not failed:
+        return entry
+    cands = list(cs.candidates)
+    for b in failed:
+        batch = cands[(b - 1) * BATCH_SIZE: b * BATCH_SIZE]
+        retry = judge_candidates(desc, cs.capabilities, batch, call=call)
+        old = f"judge batch {b} failed"
+        jr.warnings = [w for w in jr.warnings if not w.startswith(old)]
+        if retry.judgements:
+            jr.judgements.update(retry.judgements)
+            jr.warnings.append(f"judge batch {b}: attempt 1 failed, attempt 2 answered")
+        else:
+            jr.warnings.append(f"judge batch {b}: attempt 1 failed, attempt 2 failed too (left unjudged, no further retry)")
+        jr.warnings += [w for w in retry.warnings if not w.startswith("judge batch")]
+        time.sleep(pause)
+    jr.unjudged = [c.requirement.asvs_id for c in cands if c.requirement.asvs_id not in jr.judgements]
+    return jr.model_dump()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rerank", action="store_true")
@@ -64,6 +90,8 @@ def main():
     ap.add_argument("--errors", action="store_true", help="list missed and extra Mandatory items")
     ap.add_argument("--write", help="write the markdown table to this file")
     ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait after each live LLM call (free-tier quota)")
+    ap.add_argument("--retry-failed-judge", action="store_true",
+                    help="attempt 2: re-run ONLY the judge batches that failed in attempt 1, once each (no other change)")
     args = ap.parse_args()
 
     retriever = default_retriever()
@@ -90,6 +118,9 @@ def main():
             cache["judge"][jkey] = judge_candidates(desc, cs.capabilities, cs.candidates).model_dump()
             save_cache(cache)
             time.sleep(args.pause)
+        if args.retry_failed_judge:
+            cache["judge"][jkey] = retry_failed_batches(cache["judge"][jkey], desc, cs, args.pause)
+            save_cache(cache)
         judged = JudgeResult.model_validate(cache["judge"][jkey])
         judge_results.append(judged)
 
@@ -125,10 +156,14 @@ def main():
     lines = ["| Metric | Value | Target |", "|---|---|---|"]
     lines += [f"| {name} | {val:.3f} | {tgt} |" for name, val, tgt in rows]
     from securespec.config import settings
-    failed_batches = [(r_i, w) for r_i, jr in enumerate(judge_results) for w in jr.warnings if w.startswith("judge batch") and "failed" in w]
+    failed_batches = [(r_i, w) for r_i, jr in enumerate(judge_results) for w in jr.warnings
+                      if re.match(r"judge batch \d+ failed", w) or "attempt 2 failed too" in w]   # batches still unanswered
+    recovered = [(r_i, w) for r_i, jr in enumerate(judge_results) for w in jr.warnings if "attempt 2 answered" in w]
     unjudged = sum(len(jr.unjudged) for jr in judge_results)
     failures = (f"**Failed judge calls: {len(failed_batches)}** ({'; '.join(f'{items[i]['id']}: {w}' for i, w in failed_batches) or 'none'}); "
-                f"requirements left unjudged by them: {unjudged} (the classifier treats these as Recommended, so they can only lower Mandatory recall).")
+                f"requirements left unjudged by them: {unjudged} (the classifier treats these as Recommended, so they can only lower Mandatory recall)."
+                + (f" Batches that failed in attempt 1 and were answered in attempt 2: {len(recovered)} "
+                   f"({'; '.join(f'{items[i]['id']}: {w}' for i, w in recovered)})." if recovered else ""))
     print(failures)
     table = "\n".join(lines) + (f"\n\n{n} descriptions, rerank={args.rerank}, top-{TOP_K}. Model for capabilities and judge: "
                                 f"{settings.llm_model}. Gold lists were written by an AI assistant (no human labellers).\n\n{failures}\n\n"
