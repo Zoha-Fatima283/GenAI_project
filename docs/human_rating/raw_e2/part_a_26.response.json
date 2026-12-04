@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The endpoint must verify the user's identity via access token claims to ensure the requested invoice belongs to the authenticated customer."
+}

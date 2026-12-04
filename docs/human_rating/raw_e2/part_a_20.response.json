@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The endpoint performs an outbound request to an external URL, necessitating an allowlist to prevent unauthorized access to internal or malicious resources."
+}

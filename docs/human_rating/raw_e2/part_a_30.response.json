@@ -1,1 +1,4 @@
-{"applies":true,"reason":"The feature restricts access to specific roles (managers and admins), requiring function-level access control."}
+{
+  "applies": true,
+  "reason": "The endpoint restricts access to specific roles, requiring function-level access control to enforce these permissions."
+}

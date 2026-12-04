@@ -1,1 +1,4 @@
-{"applies":true,"reason":"The endpoint identifies and returns the current user based on claims within a JWT, making unique user identification controls applicable."}
+{
+  "applies": true,
+  "reason": "The endpoint processes a JWT to identify the current user, which requires verifying the unique identifier claim to ensure correct user association."
+}

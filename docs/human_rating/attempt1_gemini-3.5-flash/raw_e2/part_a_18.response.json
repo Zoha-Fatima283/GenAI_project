@@ -1,0 +1,1 @@
+{"applies":false,"reason":"The requirement specifies client-side validation of OpenID Connect ID tokens, whereas the feature describes a server-side endpoint."}

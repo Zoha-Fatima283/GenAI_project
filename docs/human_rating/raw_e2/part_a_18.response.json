@@ -1,1 +1,4 @@
-{"applies":false,"reason":"The requirement specifies client-side validation of OpenID Connect ID tokens, whereas the feature describes a server-side endpoint."}
+{
+  "applies": true,
+  "reason": "The endpoint processes a JWT bearer token, which requires audience validation to ensure the token was intended for the specific client."
+}

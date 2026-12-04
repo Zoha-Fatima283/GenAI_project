@@ -1,1 +1,4 @@
-{"applies":false,"reason":"The feature description does not involve any intermediaries or services acting on behalf of the customer."}
+{
+  "applies": false,
+  "reason": "The requirement specifically addresses delegated access scenarios involving intermediaries or service-to-service calls, which is not described in this single-endpoint feature."
+}

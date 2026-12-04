@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "This requirement specifies general application access authentication and MFA controls, which does not directly apply to the staff user impersonation functionality."
+}

@@ -36,3 +36,18 @@ Command: `python -m scripts.eval_derivation --pause 15 --retry-failed-judge --wr
 
 **Both retried batches were answered** (failed judge calls now 0; requirements left unjudged 0, was 16). The 16 newly judged requirements include 3 with `applies = true` (drv-07: `v5.0.0-8.1.1`; drv-44: `v5.0.0-13.1.3`, `v5.0.0-4.2.5`), all with a valid quote. **All nine metrics are identical to attempt 1 to three decimals** (Recall@10 0.330, Recall@20 0.454, Mandatory precision 0.703, recall 0.487, F1 0.576, per-description F1 0.544, class accuracy 0.960, valid-ID 1.000, citation 0.996), so the two failed batches did not change the result as printed. Result file: `docs/results_derivation_attempt2.md`.
 The rating sample (`docs/human_rating/`, seed 4009) was drawn from the attempt-1 cache and does not contain any of the 16 newly judged requirements.
+
+---
+
+## Rating of 30 judge decisions by two AI raters
+
+AI raters used instead of human raters with teacher's approval; agreement between AIs only (not human or inter-annotator agreement). e1 = Claude (claude-sonnet-5-5), e2 = Gemini (gemini-3.1-flash-lite); judge = gemini-3.5-flash-lite. Details, counts per class, disagreements and failed calls: `docs/human_rating/results_rating.md`.
+
+| | percent agreement | Cohen's kappa |
+|---|---|---|
+| e1 vs e2, "applies?" (30 items) | 0.767 | 0.557 |
+| e1 vs judge | 0.833 | 0.667 |
+| e2 vs judge | 0.867 | 0.733 |
+| e1 vs e2, "quote supports?" (15 items) | 0.733 | 0.189 |
+
+Failed rating calls: e1 0 (no API calls), e2 0 of 45 (an earlier partial attempt with another Gemini model failed 18 of 40 calls on a daily quota and is kept separately).

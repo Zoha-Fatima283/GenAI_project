@@ -224,7 +224,7 @@ Limitations of these numbers: the set has only 17 items and 32 gold labels, so o
 - **Interface for the next component:** `derive_requirements(description, target_level)` returns a
   `DerivationRun` (classified requirements, capabilities, warnings, edit log). After developer review,
   `review.confirmed_requirements(run)` gives the list the verification step should check.
-- The derivation gold set (50 descriptions) is labelled by an AI assistant only (no human, no kappa) and the derivation evaluation has not been run, so there are no derivation results yet.
+- The derivation gold set (50 descriptions) is labelled by an AI assistant only (no human labeller). The derivation evaluation has been run once (Recall@10 0.330, Mandatory F1 0.576; targets not met; `docs/results_derivation.md`). 30 judge decisions were rated by two AI raters (Claude and Gemini) used instead of human raters with the teacher's approval; agreement between AIs only, not human or inter-annotator agreement (`docs/human_rating/results_rating.md`).
 - The model sometimes attributes one flaw to a neighbouring requirement. Example from a live run: `os.system` with user input was also reported under ASVS 1.3.2 (`eval`/dynamic code), on the model's judgement alone, in addition to the correct command-injection finding. Use the feedback buttons and count such cases in the error analysis.
 - Google API limits: a free or low-tier key hits 429 quickly. A rate-limited evaluation run is marked with a warning in its report and must not be used for numbers.
 

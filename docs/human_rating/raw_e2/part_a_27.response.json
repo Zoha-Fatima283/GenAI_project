@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The endpoint processes a JWT, which should be validated for the correct audience to ensure the token is intended for this specific service."
+}

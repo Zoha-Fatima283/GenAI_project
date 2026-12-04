@@ -1,1 +1,4 @@
-{"applies":true,"reason":"The endpoint accepts user input for price and category filters, which must be validated against expected business rules, structures, and value ranges."}
+{
+  "applies": true,
+  "reason": "The search endpoint accepts user-provided filters for price and category, which must be validated against expected ranges and types to ensure functional correctness."
+}

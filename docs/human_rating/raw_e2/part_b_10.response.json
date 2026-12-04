@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The quoted phrase identifies specific input fields that require validation against expected ranges and categories to ensure functional correctness."
+}

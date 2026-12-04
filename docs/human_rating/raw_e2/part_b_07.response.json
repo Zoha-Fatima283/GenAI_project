@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The feature explicitly uses session tokens, which are subject to the requirement that they be dynamically generated rather than static."
+}

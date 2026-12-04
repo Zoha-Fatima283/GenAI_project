@@ -1,1 +1,4 @@
-{"applies":false,"reason":"The feature description does not mention the use of environmental or contextual attributes for security decisions."}
+{
+  "applies": false,
+  "reason": "The feature description does not indicate that the application uses environmental or contextual attributes to make security decisions."
+}

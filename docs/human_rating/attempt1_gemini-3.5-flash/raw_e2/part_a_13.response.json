@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The feature is an API endpoint that authenticates via an API key, not an OAuth authorization server requiring client authentication."
+}

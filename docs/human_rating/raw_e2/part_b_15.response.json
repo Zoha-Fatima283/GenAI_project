@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The feature involves fetching external web pages based on user input, which necessitates an allowlist to prevent server-side request forgery."
+}

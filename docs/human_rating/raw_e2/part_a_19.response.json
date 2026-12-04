@@ -1,1 +1,4 @@
-{"applies":true,"reason":"The feature uses refresh tokens, which require revocation functionality as specified in the requirement."}
+{
+  "applies": true,
+  "reason": "The application uses refresh tokens to maintain sessions, which must be revocable to mitigate risks associated with stolen credentials."
+}

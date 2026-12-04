@@ -1,1 +1,4 @@
-{"applies":false,"reason":"The feature describes generating a public share link without mentioning any environmental or contextual attributes used for access control decisions."}
+{
+  "applies": false,
+  "reason": "The feature description does not involve security decisions based on environmental or contextual attributes."
+}

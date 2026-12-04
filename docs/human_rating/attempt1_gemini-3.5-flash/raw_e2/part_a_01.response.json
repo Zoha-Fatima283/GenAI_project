@@ -1,0 +1,4 @@
+{
+  "applies": false,
+  "reason": "The feature does not involve an authorization server or refresh token handling."
+}

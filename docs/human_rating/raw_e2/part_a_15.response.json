@@ -1,1 +1,4 @@
-{"applies":true,"reason":"The feature performs server-side fetching of user-supplied URLs, so controls restricting the destination resources the server can send requests to apply."}
+{
+  "applies": true,
+  "reason": "The feature performs server-side requests to external URLs, necessitating an allowlist to prevent server-side request forgery."
+}

@@ -1,1 +1,4 @@
-{"applies":true,"reason":"The feature involves user authentication, which requires generating a new session token and terminating any existing session token."}
+{
+  "applies": true,
+  "reason": "The requirement applies because the feature involves user authentication and session management via access and refresh tokens."
+}

@@ -1,1 +1,4 @@
-{"applies":false,"reason":"The feature is an internal backend health check endpoint and does not load or host client-side assets like JavaScript, CSS, or web fonts."}
+{
+  "applies": false,
+  "reason": "The feature is a backend health check endpoint and does not involve hosting or loading client-side assets."
+}

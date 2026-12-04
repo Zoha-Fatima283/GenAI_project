@@ -1,0 +1,23 @@
+sample_no,applies,quote_supports,note
+1,false,,The feature does not involve an authorization server or refresh token handling.
+2,false,,"This requirement specifies general application access authentication and MFA controls, which does not directly apply to the staff user impersonation functionality."
+3,true,,"The feature involves user authentication, which requires generating a new session token and terminating any existing session token."
+4,false,,The feature description does not involve any intermediary services or service-to-service calls acting on behalf of a user.
+5,false,,"The feature is an internal backend health check endpoint and does not load or host client-side assets like JavaScript, CSS, or web fonts."
+6,false,,The feature description does not mention the use of environmental or contextual attributes for security decisions.
+7,true,,"The feature uses server-side session tokens for session management, which must be dynamically generated reference or self-contained tokens according to the requirement."
+8,false,,The feature describes generating a public share link without mentioning any environmental or contextual attributes used for access control decisions.
+9,true,,The feature involves the backend making HTTP requests to user-provided external URLs to download calendar feeds.
+10,true,,"The endpoint accepts user input for price and category filters, which must be validated against expected business rules, structures, and value ranges."
+11,true,,The feature allows users to upload and store files on the server.
+12,false,,The feature description does not involve any intermediaries or services acting on behalf of the customer.
+13,false,,"The feature is an API endpoint that authenticates via an API key, not an OAuth authorization server requiring client authentication."
+14,true,,"The feature uses tokens to maintain session state, which requires secure generation and sufficient entropy if reference tokens are used."
+15,true,,"The feature performs server-side fetching of user-supplied URLs, so controls restricting the destination resources the server can send requests to apply."
+16,false,,"Personal API keys are reusable authenticators meant for repeated use in scripts, not single-use secrets, out-of-band codes, or TOTPs."
+17,true,,"The feature involves storing user-uploaded files on the server, which requires secure file path creation to prevent path traversal."
+18,false,,"The requirement specifies client-side validation of OpenID Connect ID tokens, whereas the feature describes a server-side endpoint."
+19,true,,"The feature uses refresh tokens, which require revocation functionality as specified in the requirement."
+22,true,,"The endpoint identifies and returns the current user based on claims within a JWT, making unique user identification controls applicable."
+23,true,,"The feature involves user file uploads, which require file size and quantity limits to prevent storage exhaustion."
+30,true,,"The feature restricts access to specific roles (managers and admins), requiring function-level access control."

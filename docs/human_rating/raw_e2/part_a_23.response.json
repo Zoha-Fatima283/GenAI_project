@@ -1,1 +1,4 @@
-{"applies":true,"reason":"The feature involves user file uploads, which require file size and quantity limits to prevent storage exhaustion."}
+{
+  "applies": true,
+  "reason": "The feature allows users to upload files, which necessitates storage quotas to prevent resource exhaustion."
+}

@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 
 KEY_SENTENCE = ("e1 = Claude ({m1}), e2 = Gemini ({m2}); both are AI raters used instead of human raters with the teacher's approval. "
-                "This is agreement between two AI raters, not human or inter-annotator agreement.")
+                "This is agreement between two AI raters, not human or inter-annotator agreement. AI raters used instead of human raters with teacher's approval; agreement between AIs only.")
 
 
 def percent_agreement(a: list[bool], b: list[bool]) -> float:
@@ -92,6 +92,24 @@ def main() -> int:
         sel = [i for i in q1 if key[i]["applies"] is not None]
         x, j = [r[i]["applies"] for i in sel], [key[i]["applies"] for i in sel]
         lines.append(f"| {tag} | {len(sel)} | {percent_agreement(x, j):.3f} | {fmt(cohen_kappa(x, j))} |")
+    def cnt(vals):
+        return f"{sum(1 for v in vals if v)} true / {sum(1 for v in vals if v is False)} false"
+    jq1 = [i for i in q1 if key[i]["applies"] is not None]
+    lines += ["", "## Counts per class", "", "| | Q1 applies? (" + str(len(q1)) + " items) | Q2 supports? (" + str(len(q2)) + " items) |", "|---|---|---|",
+              f"| e1 (Claude) | {cnt([r1[i]['applies'] for i in q1])} | {cnt([r1[i]['supports'] for i in q2])} |",
+              f"| e2 (Gemini) | {cnt([r2[i]['applies'] for i in q1])} | {cnt([r2[i]['supports'] for i in q2])} |",
+              f"| judge | {cnt([key[i]['applies'] for i in jq1])} | (no answer) |", "",
+              "2x2 tables for Q1 (rows = first rater, columns = second rater):", "",
+              "| pair | both true | first true, second false | first false, second true | both false |", "|---|---|---|---|---|"]
+    for name, xa, xb in (("e1 vs e2", [r1[i]["applies"] for i in q1], [r2[i]["applies"] for i in q1]),
+                         ("e1 vs judge", [r1[i]["applies"] for i in jq1], [key[i]["applies"] for i in jq1]),
+                         ("e2 vs judge", [r2[i]["applies"] for i in jq1], [key[i]["applies"] for i in jq1])):
+        lines.append(f"| {name} | {sum(1 for x, y in zip(xa, xb) if x and y)} | {sum(1 for x, y in zip(xa, xb) if x and not y)} | "
+                     f"{sum(1 for x, y in zip(xa, xb) if not x and y)} | {sum(1 for x, y in zip(xa, xb) if not x and not y)} |")
+    lines += ["", "Q2 2x2 (e1 vs e2): both true " + str(sum(1 for i in q2 if r1[i]['supports'] and r2[i]['supports'])) +
+              ", e1 true / e2 false " + str(sum(1 for i in q2 if r1[i]['supports'] and not r2[i]['supports'])) +
+              ", e1 false / e2 true " + str(sum(1 for i in q2 if not r1[i]['supports'] and r2[i]['supports'])) +
+              ", both false " + str(sum(1 for i in q2 if not r1[i]['supports'] and not r2[i]['supports'])) + ".", ""]
     n_valid = sum(1 for i in q2 if key[i]["phrase_valid"])
     lines += ["", f"Judge quotes rated in Q2: {len(q2)}; of these the quote is verbatim in the description (deterministic check): {n_valid}.", ""]
 

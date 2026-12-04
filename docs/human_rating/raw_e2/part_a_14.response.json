@@ -1,4 +1,4 @@
 {
   "applies": true,
-  "reason": "The feature uses tokens to maintain session state, which requires secure generation and sufficient entropy if reference tokens are used."
+  "reason": "The feature uses refresh tokens to maintain sessions, which must be cryptographically secure and unique to prevent session hijacking."
 }

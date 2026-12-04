@@ -47,6 +47,7 @@ def main() -> int:
     ap.add_argument("--items", type=Path, required=True)
     ap.add_argument("--model", required=True)
     ap.add_argument("--pause", type=float, default=8.0)
+    ap.add_argument("--stop-on-quota", action="store_true", help="stop at the first 429/RESOURCE_EXHAUSTED and print its full message")
     ap.add_argument("--only-missing", action="store_true",
                     help="attempt 2: call only the items that have no answer yet in ratings_e2.csv (one retry, recorded as part '<x>_retry')")
     a = ap.parse_args()
@@ -95,6 +96,10 @@ def main() -> int:
             meta["failed_calls"] += 1
             (raw / f"{stem}{suffix}").write_text(f"{type(e).__name__}: {str(e)[:2000]}\n", encoding="utf-8")
             print(f"{stem}: FAILED {type(e).__name__}", flush=True)
+            if a.stop_on_quota and ("RESOURCE_EXHAUSTED" in str(e) or "429" in str(e)):
+                print("QUOTA ERROR, stopping. Full message:", flush=True)
+                print(str(e), flush=True)
+                break
         time.sleep(a.pause)
     with csv_path.open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["sample_no", "applies", "quote_supports", "note"])

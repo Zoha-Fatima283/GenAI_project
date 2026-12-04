@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "An endpoint evaluating user-provided arithmetic expressions is a high-risk input vector that requires logging of potential injection or bypass attempts."
+}

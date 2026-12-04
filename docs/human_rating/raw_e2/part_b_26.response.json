@@ -1,0 +1,4 @@
+{
+  "supports": true,
+  "reason": "The requirement to identify a logged-in customer necessitates using secure claims like 'iss' and 'sub' to ensure the invoice is returned to the correct user."
+}

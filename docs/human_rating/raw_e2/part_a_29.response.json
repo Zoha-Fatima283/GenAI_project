@@ -1,0 +1,4 @@
+{
+  "applies": true,
+  "reason": "The endpoint must verify that the authenticated user is authorized to access the specific order ID requested using claims from the access token."
+}

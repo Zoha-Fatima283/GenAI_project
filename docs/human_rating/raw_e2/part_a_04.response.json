@@ -1,1 +1,4 @@
-{"applies":false,"reason":"The feature description does not involve any intermediary services or service-to-service calls acting on behalf of a user."}
+{
+  "applies": false,
+  "reason": "The feature describes a single endpoint returning a user profile based on a token, not a multi-service delegation scenario involving an intermediary."
+}

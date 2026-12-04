@@ -25,3 +25,6 @@ benchmark/verification/labels_a.json
 benchmark/verification/labels_b.json
 
 .claude/
+
+# judge decisions behind the AI rating; kept local on purpose
+docs/human_rating/judge_key.csv
