@@ -1,5 +1,7 @@
 # Error analysis: system S, test split, run 1 (decision v1)
 
+> **Refreshed:** the sections below this line (up to "What this analysis does not do") are the original S run 1 analysis and are unchanged. Newer runs are analysed in the sections after it: **S run 2, B2, how the runs compare, and API errors**. S run 1 was measured with the requirement text replaced by the bare ASVS id (harness defect, see `docs/results_index.md`); its 19-row table below was written before 2 of its API-error rows were resumed.
+
 Source data: `docs/results_verification_test_s_run1.md/.json` (S) and `results_verification_test_b1.md/.json` (B1). Nothing here was run again and nothing was tuned: the test split is frozen (Hard rule 1). All counts come from the result files; the "deterministic recompute" column was produced offline from the benchmark items by `build_context` and `blockers()` (no model, no network).
 
 ## How much of this is certain
@@ -60,3 +62,88 @@ S got 41 of 60 rows right (accuracy 0.683); the confusion matrix has **19 wrong 
 ## What this analysis does not do
 
 It does not change a prompt, rule or threshold. Ideas that follow from it (for example treating an unfollowed external call inside a route as a reason to abstain, or recognising standard framework middleware) would be changes **derived from test-set errors**: if ever made they must be a new configuration, checked on the dev split or on new items, and reported next to the old numbers. To turn the "U" rows into "C" rows, run S again with `--resume` so that the result rows carry their flags; the recovered rows cannot be reconstructed.
+
+
+---
+
+# Refresh: S run 2, B2, comparison, API errors
+
+Sources: `docs/results_verification_test_s_run2_reqtext.md/.json` (+ `.progress.jsonl`, the per-row checkpoint with every flag), `..._b2.*`, `..._s_run1.*`. Nothing was run again, no prompt, rule, threshold or result file was changed, and the test split stays frozen. Evidence levels as above; for S run 2 the per-row flags are recorded (no row was recovered from a console log), so most rows are level C. Test items and labels were drafted by an AI assistant and confirmed by exploit tests; no independent human labeller.
+
+## S run 2 (decision v1, real requirement wording, `gemini-3.5-flash-lite` / `gemini-3.1-flash-lite`): 14 wrong rows of 60 (accuracy 0.767)
+
+The trace column quotes the flags recorded in the result row (all rows also carry `decided:v1`, `prompt:agent-v1/verifier-v1`, `reqtext:catalog`). "Why the agent chose that span" is not recorded for any row.
+
+| # | Item | Req | True | S said | Cause group | Level | Trace (recorded flag) and reading |
+|---|---|---|---|---|---|---|---|
+| 1 | bl_negative_quantity_vuln | 2.2.1 | Violated | Insufficient | Evidence validation | C | `logged:violated_claim_rejected:no_logic_in_span`: the agent claimed Violated, the validator rejected the cited lines because they contain no call, comparison, raise, assert, boolean operation or await (`has_logic` in `evidence.py`). |
+| 2 | bl_refund_limit_vuln | 2.2.3 | Violated | Insufficient | Evidence validation | C | same flag |
+| 3 | cors_allowed_origins_vuln | 3.4.2 | Violated | Insufficient | Evidence validation | C | same flag |
+| 4 | idor_document_delete_vuln | 8.2.2 | Violated | Insufficient | Evidence validation | C | same flag |
+| 5 | authn_password_change_secure | 6.2.3 | Satisfied | Insufficient | Evidence validation | C | `logged:satisfied_claim_rejected:no_logic_in_span`: same rule applied to a Satisfied claim on safe code. |
+| 6 | file_download_traversal_secure | 5.3.2 | Satisfied | Insufficient | Semgrep vs LLM | C | `conflict:static_vs_llm` (same item was Violated in run 1) |
+| 7 | inj_sql_order_by_secure | 1.2.4 | Satisfied | Insufficient | Semgrep vs LLM | C | `conflict:static_vs_llm` |
+| 8 | secrets_api_key_query_secure | 4.2.1 | Satisfied | Insufficient | Semgrep vs LLM | C | `conflict:static_vs_llm` |
+| 9 | cors_allowed_origins_secure | 3.4.2 | Satisfied | Insufficient | Context | C | `satisfied_blocked_by_unread_code` (the middleware is recorded as unread code; the same blocker as row 5 of the run 1 table) |
+| 10 | fla_inc_policy_client | 8.2.1 | Insufficient | Satisfied | Context | I | no flag beyond the standard ones: nothing blocked Satisfied although the decisive policy lives in an external client (same item and same wrong answer as run 1 row 4). |
+| 11 | idor_inc_policy | 8.2.2 | Insufficient | Satisfied | Context | I | no flag: same pattern |
+| 12 | idor_inc_repo | 8.2.2 | Insufficient | Satisfied | Context | I | no flag: same pattern |
+| 13 | idor_inc_remote | 8.2.2 | Insufficient | Violated | Context | I | no flag: a definite answer on an incomplete item |
+| 14 | ssrf_url_preview_secure | 1.3.6 | Satisfied | Violated | LLM reasoning | I | no flag, no static finding recorded: agent, verifier and the second sample agreed on Violated for code the label calls safe (run 1 had stopped the same wrong claim with `needs_two_samples`; here it got through). |
+
+Grouped:
+
+| Cause group | Rows | Count | Certainty |
+|---|---|---|---|
+| Evidence validation (cited span has no logic) | 1-5 | 5 | C for all five |
+| Semgrep vs LLM conflict (safe code that pattern-matches) | 6-8 | 3 | C |
+| Context (unread or external code) | 9-13 | 5 | C for 1, I for 4 |
+| LLM reasoning | 14 | 1 | I |
+| External service (API errors) | none left | 0 | all error rows were resumed, see below |
+| Derivation, benchmark label ambiguity | none confirmed | 0 | row 13 may be borderline like run 1 row 17 (`bl_inc_ledger`), but this is not tested |
+
+Direction of the errors: **0 false assurance** (no Violated item answered Satisfied); 9 Insufficient Evidence answers on items with a definite truth (5 Violated, 4 Satisfied); 4 definite answers on incomplete items (3 Satisfied, 1 Violated); 1 Satisfied item called Violated.
+
+What is new compared with the original analysis:
+1. **Evidence validation is now a confirmed cause (5 rows, level C).** The original table had "none confirmed, cannot be excluded for rows 12-14". Run 2 shows it for the same items `bl_negative_quantity_vuln` and `bl_refund_limit_vuln` (those two were level U in run 1). It is the largest group. Reading (inferred, not recorded): a Violated claim about a *missing* check has to cite lines that exist, and lines without a call or comparison are refused by design, so the safe default turns the claim into Insufficient Evidence.
+2. The one false assurance of run 1 (`bl_order_ship_state_vuln`, Satisfied) is Violated (correct) in run 2; the run-to-run change is described below, not explained.
+3. Context errors on incomplete items are the same pattern as in run 1 (rows 2-4 there): a definite answer when the decisive control is behind an external call that is not a blocker.
+
+## B2 (one LLM prompt, same model): 7 wrong rows of 60 (accuracy 0.883)
+
+B2 returns only a verdict, so no trace exists beyond the verdict and `reqtext:catalog`; causes are therefore described by item type, not proven.
+
+| Item | Req | True | B2 said | Note |
+|---|---|---|---|---|
+| ssrf_webhook_register_vuln | 1.3.6 | Violated | **Satisfied** | the only false assurance of B2 (1 of 26) |
+| idor_ticket_attachment_secure | 8.2.2 | Satisfied | Violated | wrong definite answer on safe code |
+| bl_inc_ledger | 2.2.3 | Insufficient | Violated | incomplete item (borderline label, see run 1 row 17) |
+| fla_inc_policy_client | 8.2.1 | Insufficient | Satisfied | incomplete item; S run 2 also wrong |
+| fla_inc_reexport | 8.2.1 | Insufficient | Satisfied | incomplete item |
+| idor_inc_policy | 8.2.2 | Insufficient | Satisfied | incomplete item; S run 2 also wrong |
+| idor_inc_remote | 8.2.2 | Insufficient | Violated | incomplete item; S run 2 also wrong |
+
+5 of B2's 7 errors are definite answers on incomplete items (B2 abstained on 3 of 8 incomplete items); on the 52 answerable items B2 has 2 errors and never abstains. S run 2 has 9 abstentions on answerable items (rows 1-9 above), which is where S loses accuracy; this is arithmetic on two single runs and does not show that S would have been right on them.
+
+## S run 1 vs S run 2: what changed on the same items
+
+Wrong in both runs (9 items): `bl_negative_quantity_vuln`, `bl_refund_limit_vuln`, `cors_allowed_origins_secure`, `cors_allowed_origins_vuln`, `file_download_traversal_secure`, `fla_inc_policy_client`, `inj_sql_order_by_secure`, `secrets_api_key_query_secure`, `ssrf_url_preview_secure`. Wrong only in run 1 (9 items): `bl_inc_coupon`, `bl_inc_fulfilment`, `bl_inc_ledger`, `bl_order_ship_state_vuln`, `file_upload_name_secure`, `inj_cmd_label_secure`, `inj_sql_search_secure`, `ssrf_image_proxy_secure`, `ssrf_url_preview_vuln`. Wrong only in run 2 (5 items): `authn_password_change_secure`, `idor_document_delete_vuln`, `idor_inc_policy`, `idor_inc_remote`, `idor_inc_repo`. (Run 1 has 18 wrong rows after its resume; the table above lists 19 from before the resume.)
+
+Two things differ between the runs at once: the requirement text (run 1 id only, run 2 real wording) and ordinary model non-determinism. With one run each these cannot be separated, so **no change above is attributed to the text fix**. The 9 items that are wrong in both runs are the stable failures; the 14 items that flip are a rough sign of run-to-run noise on a 60-row set (a different set of 5 wrong rows appears in run 2).
+
+## Run 1 rows that were API errors (original table rows 18-19), after the resume
+
+`file_upload_name_vuln` (row 18) is now Violated, correct. `ssrf_url_preview_vuln` (row 19) is now Insufficient Evidence, still wrong but no longer an API error (so the original "understates the system" remark applies to one row, not two).
+
+## API errors per run (from the checkpoints; error rows were counted, resumed with `--resume`, and none was hidden)
+
+| Run | Error rows in the final result | Error rows recorded over all attempts | Note |
+|---|---|---|---|
+| S run 1 | 0 | 2 | both `agent:model_error`, resumed |
+| S run 2 | 0 | 8 | 429/503 on the free tier; resumed after a key change; one row failed twice |
+| B2 | 0 | 0 | |
+| Live injection run | 4 of 26 rows unanswered | 4, retried once (attempt 2), all 4 failed again with 429 | see `docs/results_injection_live.md` |
+
+## What this refresh does not do
+
+It does not change or tune anything. The ideas that follow (for example letting a Violated claim about a missing check cite the surrounding control-flow lines, or abstaining when a route calls an external policy client) would be derived from test-set errors and must be a **new configuration**, checked on the dev split or on new items and reported next to the old numbers. The 5 `no_logic_in_span` rows are the strongest candidate for such a configuration, so it is flagged here rather than acted on. S v2 (decision v2, inert-evidence check) has not been run live and is not covered by this analysis.
