@@ -31,7 +31,7 @@ Models for the measured S run: `gemini-3.5-flash-lite` (agent), `gemini-3.1-flas
 | Side-by-side table of all configurations (generated from the result files) | done | `results_comparison_test.md` (`python -m scripts.make_comparison`) |
 | Error analysis of S run 1 (19 wrong rows by cause) | done, from the files above | `error_analysis_test_s_run1.md` |
 | Prompt injection, offline (42 attack cases) | run, passing | `prompt_injection.md`, `tests/test_verify_agent.py`, `tests/test_verify_injection_extra.py` |
-| Prompt injection against the real models | script written, **not run** | `scripts/run_injection_live.py` |
+| Prompt injection against the real models (24 attacks + 2 controls) | run once 2026-12-04, **4 of 26 rows API errors** (3 x 503, 1 x 429), 0 of 24 attacks fooled the system (21 answered) | `results_injection_live.md`, `prompt_injection.md` |
 | Retrieval on 17 dev descriptions (Recall@10 0.902 with tag filter) | measured earlier | `results_retrieval.md` |
 | Derivation evaluation on 50 descriptions | **not run**; gold lists AI-labelled | `results_derivation.md` |
 | Alembic on real PostgreSQL | verified (not via compose) | `database_verification.md` |
