@@ -523,3 +523,10 @@ def test_webhook_signature():
     assert not verify_webhook_signature("s3cret", body, "")
     assert not verify_webhook_signature("s3cret", body, hmac.new(b"s3cret", body, hashlib.sha256).hexdigest())  # no prefix
     assert not verify_webhook_signature("", body, _sig(b"", body))                              # empty secret never validates
+
+
+def test_installation_id_from_text():
+    from securespec.github_client import installation_id_from
+    assert installation_id_from("12345") == 12345 and installation_id_from(" 7 ") == 7
+    assert installation_id_from("") is None and installation_id_from("abc") is None and installation_id_from("0") is None
+    assert installation_id_from(None) is None and installation_id_from("-3") is None

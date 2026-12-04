@@ -66,6 +66,12 @@ class AppTokenProvider:
         return self._cached
 
 
+def installation_id_from(value) -> int | None:
+    """GITHUB_INSTALLATION_ID as text: digits -> int, anything else (empty, junk) -> None, so the PAT is used."""
+    s = str(value or "").strip()
+    return int(s) if s.isdigit() and int(s) > 0 else None
+
+
 def build_token_provider(settings, installation_id: int | None = None) -> TokenProvider:
     """App credentials when configured and an installation id is known, otherwise the PAT.
     Reads settings by attribute so it works with the current config.py and with the App fields added later."""

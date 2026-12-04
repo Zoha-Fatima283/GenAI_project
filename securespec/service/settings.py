@@ -38,4 +38,5 @@ class ServiceSettings(BaseSettings):
     # GitHub App (used when registered; until then the GITHUB_TOKEN PAT from securespec.config is used)
     github_app_id: str = ""
     github_private_key_path: str = ""
+    github_installation_id: str = ""                 # the one installation of the App this service acts for (digits); empty = use the PAT
     github_webhook_secret: SecretStr = SecretStr("")
