@@ -56,7 +56,7 @@ def test_css_is_a_single_style_block_with_no_remote_urls():
     assert not re.search(r"https?://|@import|url\(", theme.CSS)
 
 
-# ---------------------------------------------------------------- purple accent and step indicator
+# ---------------------------------------------------------------- burgundy accent and step indicator
 def test_steps_marks_done_active_and_counts_without_relying_on_colour():
     h = theme.steps(3)
     assert "Step 3 of 4" in h and h.count("is-done") == 2 and h.count("is-active") == 1 and h.count('aria-current="step"') == 1
@@ -70,12 +70,37 @@ def test_steps_clamps_any_input(bad):
     assert "<script" not in h and "Step " in h and h.count("is-active") == 1
 
 
-def test_purple_is_the_interface_accent_but_not_a_verdict_colour():
-    assert theme.PURPLE == "#7C3AED"
-    assert theme.PURPLE in theme.CSS and 'kind="primary"' in theme.CSS
-    verdict_colours = {c for k, (bg, ac) in theme.TONES.items() for c in (bg, ac)} | set(theme.DONUT_COLOURS.values())
-    purples = {theme.PURPLE.upper(), theme.PURPLE_DARK.upper(), theme.PURPLE_SOFT.upper()}
-    assert not purples & {c.upper() for c in verdict_colours}                  # no verdict card or donut slice uses purple
+def _lab(h: str) -> tuple[float, float, float]:
+    """sRGB hex -> CIE L*a*b* (D65), for a perceptual colour distance."""
+    lin = [(c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c in (int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))]
+    x = (.4124 * lin[0] + .3576 * lin[1] + .1805 * lin[2]) / .95047
+    y = .2126 * lin[0] + .7152 * lin[1] + .0722 * lin[2]
+    z = (.0193 * lin[0] + .1192 * lin[1] + .9505 * lin[2]) / 1.08883
+    f = lambda t: t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116  # noqa: E731
+    return 116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))
+
+
+def _delta_e(a: str, b: str) -> float:
+    return sum((p - q) ** 2 for p, q in zip(_lab(a), _lab(b), strict=True)) ** .5
+
+
+MIN_DELTA_E = 25     # CIE76; below about 20 two colours are easy to confuse at a glance
+
+
+def test_accent_differs_from_every_verdict_colour_by_a_minimum_distance():
+    verdict_colours = {c for bg, ac in theme.TONES.values() for c in (bg, ac)} | set(theme.DONUT_COLOURS.values())
+    for accent in (theme.ACCENT, theme.ACCENT_HOVER):
+        for colour in verdict_colours:
+            assert _delta_e(accent, colour) >= MIN_DELTA_E, (accent, colour, round(_delta_e(accent, colour), 1))
+
+
+def test_the_accent_is_one_constant_used_by_the_css_and_by_config_toml():
+    from pathlib import Path
+    cfg = (Path(__file__).resolve().parent.parent / ".streamlit" / "config.toml").read_text(encoding="utf-8")
+    assert f'primaryColor = "{theme.ACCENT}"' in cfg
+    assert theme.ACCENT == "#881337" and theme.CSS.count(theme.ACCENT) >= 6 and 'kind="primary"' in theme.CSS
+    assert theme.ACCENT_HOVER in theme.CSS and theme.ACCENT_SOFT in theme.CSS
+    assert not re.search(r"#7C3AED|#5B21B6|#6D28D9", theme.CSS, re.I)       # no leftover purple
 
 
 def _contrast(a: str, b: str) -> float:
@@ -88,8 +113,9 @@ def _contrast(a: str, b: str) -> float:
 
 
 def test_text_colours_meet_wcag_aa_for_small_text():
-    assert _contrast("#FFFFFF", theme.PURPLE) >= 4.5                       # primary button
-    assert _contrast(theme.PURPLE_DARK, "#FFFFFF") >= 4.5                  # links
+    assert _contrast("#FFFFFF", theme.ACCENT) >= 4.5 and _contrast("#FFFFFF", theme.ACCENT_HOVER) >= 4.5   # primary button
+    assert _contrast(theme.ACCENT, "#FFFFFF") >= 4.5 and _contrast(theme.ACCENT, theme.PANEL) >= 4.5   # links, active step
+    assert _contrast(theme.ACCENT, theme.ACCENT_SOFT) >= 4.5               # "Step n of 4" pill
     assert _contrast(theme.MUTED, "#FFFFFF") >= 4.5 and _contrast(theme.MUTED, theme.PANEL) >= 4.5
     for name, (bg, accent) in theme.TONES.items():                         # the note line on every pastel card
         assert _contrast(accent, bg) >= 4.5, name

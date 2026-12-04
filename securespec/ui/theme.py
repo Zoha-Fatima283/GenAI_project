@@ -1,5 +1,5 @@
-"""Look and feel: mint background, one rounded panel, pastel stat cards, pill navigation, purple accent (buttons, active step, links).
-Purple is only an interface accent. Verdicts keep their own colours (red, amber, mint) AND their text labels and icons.
+"""Look and feel: mint background, one rounded panel, pastel stat cards, pill navigation, burgundy accent (buttons, active step, links).
+The accent is only an interface colour. Verdicts keep their own colours (red, amber, mint) AND their text labels and icons.
 
 SECURITY: this is the only module that produces HTML for st.markdown(unsafe_allow_html=True). Every value that goes into
 a card is passed through html.escape and cards accept only short strings and numbers, so no text written by a model or by
@@ -11,9 +11,10 @@ MINT = "#7FCB9F"
 MINT_DARK = "#4FB985"
 PANEL = "#E9EEF5"
 INK = "#14171F"
-PURPLE = "#7C3AED"          # accent: primary buttons, active step, section accents (5.7:1 with white text)
-PURPLE_DARK = "#5B21B6"     # links and small accent text (9:1 on white)
-PURPLE_SOFT = "#EDE9FE"
+ACCENT = "#881337"          # THE accent (deep burgundy): buttons, active step and nav pill, links, focus ring, chart. Change it here
+ACCENT_HOVER = "#6B0F2C"    # hover state of primary buttons (darker); white text on ACCENT is 9.6:1, on the hover colour 12.1:1
+ACCENT_SOFT = "#FFE4E6"     # pale tint behind the "Step n of 4" pill
+# config.toml [theme] primaryColor must equal ACCENT (a test checks it). It must stay clearly different from every verdict colour (a test checks it).
 MUTED = "#566075"           # secondary text: 6.3:1 on white, 5.4:1 on the panel (the old #6B7385 was 4.1:1 on the panel)
 STEPS = ("Analyse", "Confirm", "Verify", "Report")
 TONES = {  # card background, accent
@@ -34,12 +35,12 @@ header[data-testid="stHeader"], footer, #MainMenu {{ visibility: hidden; height:
 h1, h2, h3 {{ color: {INK}; letter-spacing: -.01em; }}
 h2 {{ font-size: 1.6rem !important; padding-top: .4rem; }}
 h3 {{ font-size: 1.15rem !important; }}
-a {{ color: {PURPLE_DARK}; }}
+a {{ color: {ACCENT}; }}
 /* readable line width and plain-text blocks: st.text keeps the model's text inert, so let it wrap like prose instead of one long line */
 [data-testid="stText"] {{ font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 80ch; line-height: 1.5; }}
 [data-testid="stCaptionContainer"], [data-testid="stMarkdownContainer"] p {{ max-width: 80ch; }}
 [data-testid="stCaptionContainer"] {{ color: {MUTED}; }}
-:focus-visible {{ outline: 2px solid {PURPLE}; outline-offset: 2px; }}
+:focus-visible {{ outline: 2px solid {ACCENT}; outline-offset: 2px; }}
 /* top bar */
 .si-bar {{ display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .6rem; }}
 .si-brand {{ font-weight: 700; font-size: 1.05rem; color: {INK}; }}
@@ -52,7 +53,7 @@ div[data-testid="stRadioGroup"] {{ background: #fff; border-radius: 999px; paddi
     box-shadow: 0 2px 10px rgba(20, 30, 60, .06); }}
 label[data-testid="stRadioOption"] {{ border-radius: 999px; padding: .3rem 1.1rem; margin: 0; cursor: pointer; }}
 label[data-testid="stRadioOption"] > div > div:first-child {{ display: none; }}
-label[data-testid="stRadioOption"][data-selected="true"] {{ background: {PURPLE}; }}
+label[data-testid="stRadioOption"][data-selected="true"] {{ background: {ACCENT}; }}
 label[data-testid="stRadioOption"][data-selected="true"] p {{ color: #fff; }}
 /* cards */
 .si-card {{ border-radius: 22px; padding: 1.1rem 1.3rem; min-height: 8.2rem; margin-bottom: 1rem; }}
@@ -69,9 +70,9 @@ label[data-testid="stRadioOption"][data-selected="true"] p {{ color: #fff; }}
 /* buttons, expanders, inputs */
 .stButton > button, .stDownloadButton > button {{ border-radius: 999px; border: 1px solid #cdd5e2; background: #fff; color: {INK};
     font-weight: 600; padding: .35rem 1.2rem; }}
-.stButton > button[kind="primary"] {{ background: {PURPLE}; color: #fff; border-color: {PURPLE}; }}
-.stButton > button:hover, .stDownloadButton > button:hover {{ border-color: {PURPLE}; color: {PURPLE_DARK}; }}
-.stButton > button[kind="primary"]:hover {{ background: #6D28D9; border-color: #6D28D9; color: #fff; }}
+.stButton > button[kind="primary"] {{ background: {ACCENT}; color: #fff; border-color: {ACCENT}; }}
+.stButton > button:hover, .stDownloadButton > button:hover {{ border-color: {ACCENT}; color: {ACCENT}; }}
+.stButton > button[kind="primary"]:hover {{ background: {ACCENT_HOVER}; border-color: {ACCENT_HOVER}; color: #fff; }}
 /* white rounded cards: containers created with key="si_..." (Streamlit adds the class st-key-si_...) */
 [class*="st-key-si_"] {{ background: #fff; border: none !important; border-radius: 22px; padding: 1rem 1.3rem; }}
 div[data-testid="stExpander"] {{ background: #fff; border-radius: 18px; border: none; box-shadow: 0 2px 10px rgba(20, 30, 60, .05); }}
@@ -82,18 +83,18 @@ textarea, input {{ border-radius: 14px !important; }}
 .si-step {{ display: inline-flex; align-items: center; gap: .45rem; font-size: .85rem; color: {MUTED}; }}
 .si-step b {{ display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 50%;
     border: 2px solid #b8c0d0; font-size: .75rem; color: {MUTED}; background: #fff; }}
-.si-step.is-done b {{ background: {PURPLE_SOFT}; border-color: {PURPLE}; color: {PURPLE_DARK}; }}
-.si-step.is-active {{ color: {PURPLE_DARK}; font-weight: 700; }}
-.si-step.is-active b {{ background: {PURPLE}; border-color: {PURPLE}; color: #fff; }}
-.si-stepcount {{ margin-left: auto; font-size: .78rem; font-weight: 600; color: {PURPLE_DARK}; background: {PURPLE_SOFT}; border-radius: 999px;
+.si-step.is-done b {{ background: {ACCENT_SOFT}; border-color: {ACCENT}; color: {ACCENT}; }}
+.si-step.is-active {{ color: {ACCENT}; font-weight: 700; }}
+.si-step.is-active b {{ background: {ACCENT}; border-color: {ACCENT}; color: #fff; }}
+.si-stepcount {{ margin-left: auto; font-size: .78rem; font-weight: 600; color: {ACCENT}; background: {ACCENT_SOFT}; border-radius: 999px;
     padding: .2rem .7rem; }}
 /* requirement cards on the confirm screen (containers created with key="rq_...") */
-[class*="st-key-rq_"] {{ background: #fff; border-radius: 16px; padding: .7rem 1rem; margin-bottom: .5rem; border-left: 4px solid {PURPLE}; }}
+[class*="st-key-rq_"] {{ background: #fff; border-radius: 16px; padding: .7rem 1rem; margin-bottom: .5rem; border-left: 4px solid {ACCENT}; }}
 [class*="st-key-rq_"][class*="rec"] {{ border-left-color: #b8c0d0; }}
-[class*="st-key-id_"] [data-testid="stText"] {{ font-weight: 700; font-size: .85rem; color: {PURPLE_DARK}; }}
+[class*="st-key-id_"] [data-testid="stText"] {{ font-weight: 700; font-size: .85rem; color: {ACCENT}; }}
 [class*="st-key-mu_"] [data-testid="stText"] {{ font-size: .8rem; color: {MUTED}; }}
 /* the confirm bar stays in view at the bottom while the list scrolls (it simply sits under the list when the list is short) */
-.st-key-si_confirmbar {{ position: sticky; bottom: .6rem; z-index: 20; border: 1px solid {PURPLE} !important; box-shadow: 0 10px 30px rgba(91, 33, 182, .18); }}
+.st-key-si_confirmbar {{ position: sticky; bottom: .6rem; z-index: 20; border: 1px solid {ACCENT} !important; box-shadow: 0 10px 30px rgba(20, 30, 60, .18); }}
 div[data-testid="stAlert"] {{ border-radius: 16px; }}
 </style>
 """

@@ -204,7 +204,7 @@ def dashboard() -> None:
         st.markdown("**Analyses per day**")
         per_day = render.runs_per_day(runs)
         if per_day:
-            st.area_chart({k[5:]: v for k, v in per_day.items()}, color=theme.PURPLE, height=210)      # "11-28", not the year
+            st.area_chart({k[5:]: v for k, v in per_day.items()}, color=theme.ACCENT, height=210)      # "11-28", not the year
         else:
             st.caption("No analyses yet.")
     right.markdown(theme.panel("Verdicts", theme.donut(verdicts, "findings")), unsafe_allow_html=True)
