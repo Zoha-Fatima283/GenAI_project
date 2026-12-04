@@ -258,7 +258,7 @@ Every number below is in a file listed in `docs/results_index.md`. Nothing here 
 **Not done, or not verified**
 - **Macro-F1 target (>= 0.80) is not met** by S run 1 (0.624). B2, B3 and ablations A1-A3 are not measured yet, so "S beats B1 and B2" is shown against B1 only. Run-to-run variance is not measured (one run per configuration).
 - Decision v2 (inert-evidence check) has **not been run live**; the S numbers are for v1.
-- The test labels were drafted and labelled by an AI assistant and confirmed by exploit tests, **not** by independent human labellers: there is no inter-annotator agreement. The derivation gold lists are AI-labelled too.
+- The test labels were drafted and labelled by an AI assistant and confirmed by exploit tests, **not** by independent human labellers: there is no inter-annotator agreement. The derivation gold lists are AI-labelled too. Which AI tools were used for the code, tests, labels and documentation, and how that shows in the commit history (12 commits authored "Claude", one `Co-Authored-By` line), is declared in `docs/ai_tool_declaration.md`; the secret scan of the history is in `docs/security_scan.md`.
 - Derivation evaluation (Recall@10, F1): not run. Prompt injection against the real models: script written, not run. Usability test: protocol and materials only, no sessions. Real GitHub App and a real PR comment: not exercised. Production deployment and public URL: not done. Dependabot PR #16 (sentence-transformers 6): not merged.
 - The free tier was used for the measured runs; Google states that free-tier prompts may be used to improve its products (`docs/pricing_check.md`).
 

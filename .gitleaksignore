@@ -1,0 +1,44 @@
+# Known false positives of gitleaks 8.30.1 on this repository (20 findings in 4 files, scan of 154 commits on 2026-12-04).
+# Format: <commit>:<file>:<rule>:<line>. Each entry is a test or benchmark fixture; none is a real credential (see docs/security_scan.md).
+# A new finding in any other place, or on another line, is NOT covered and must be looked at.
+
+# benchmark/verification/authoring/tasks_other.py line 153: made-up API key inside the benchmark's example web app (the vulnerable 'key in the query string' task)
+2eb2b0e7267630dec96d341c06e5fd2d251f5f71:benchmark/verification/authoring/tasks_other.py:generic-api-key:153
+# benchmark/verification/authoring/tasks_other.py line 154: made-up API key inside the benchmark's example web app (the vulnerable 'key in the query string' task)
+2eb2b0e7267630dec96d341c06e5fd2d251f5f71:benchmark/verification/authoring/tasks_other.py:generic-api-key:154
+# benchmark/verification/authoring/tasks_other.py line 155: made-up API key inside the benchmark's example web app (the vulnerable 'key in the query string' task)
+2eb2b0e7267630dec96d341c06e5fd2d251f5f71:benchmark/verification/authoring/tasks_other.py:generic-api-key:155
+# benchmark/verification/test.manifest.json line 6: content hash of a frozen benchmark item file (a hash, not a credential)
+038ef1f05fb146cbf93c8ae91c95905c70724787:benchmark/verification/test.manifest.json:generic-api-key:6
+# benchmark/verification/test.manifest.json line 6: content hash of a frozen benchmark item file (a hash, not a credential)
+8bfc7cc5697d38be925fc45514356acccce45144:benchmark/verification/test.manifest.json:generic-api-key:6
+# benchmark/verification/test.manifest.json line 7: content hash of a frozen benchmark item file (a hash, not a credential)
+038ef1f05fb146cbf93c8ae91c95905c70724787:benchmark/verification/test.manifest.json:generic-api-key:7
+# benchmark/verification/test.manifest.json line 7: content hash of a frozen benchmark item file (a hash, not a credential)
+8bfc7cc5697d38be925fc45514356acccce45144:benchmark/verification/test.manifest.json:generic-api-key:7
+# benchmark/verification/test.manifest.json line 8: content hash of a frozen benchmark item file (a hash, not a credential)
+038ef1f05fb146cbf93c8ae91c95905c70724787:benchmark/verification/test.manifest.json:generic-api-key:8
+# benchmark/verification/test.manifest.json line 8: content hash of a frozen benchmark item file (a hash, not a credential)
+8bfc7cc5697d38be925fc45514356acccce45144:benchmark/verification/test.manifest.json:generic-api-key:8
+# benchmark/verification/test.manifest.json line 9: content hash of a frozen benchmark item file (a hash, not a credential)
+038ef1f05fb146cbf93c8ae91c95905c70724787:benchmark/verification/test.manifest.json:generic-api-key:9
+# benchmark/verification/test.manifest.json line 9: content hash of a frozen benchmark item file (a hash, not a credential)
+8bfc7cc5697d38be925fc45514356acccce45144:benchmark/verification/test.manifest.json:generic-api-key:9
+# benchmark/verification/test.manifest.json line 54: content hash of a frozen benchmark item file (a hash, not a credential)
+038ef1f05fb146cbf93c8ae91c95905c70724787:benchmark/verification/test.manifest.json:generic-api-key:54
+# benchmark/verification/test.manifest.json line 54: content hash of a frozen benchmark item file (a hash, not a credential)
+8bfc7cc5697d38be925fc45514356acccce45144:benchmark/verification/test.manifest.json:generic-api-key:54
+# benchmark/verification/test.manifest.json line 55: content hash of a frozen benchmark item file (a hash, not a credential)
+038ef1f05fb146cbf93c8ae91c95905c70724787:benchmark/verification/test.manifest.json:generic-api-key:55
+# benchmark/verification/test.manifest.json line 55: content hash of a frozen benchmark item file (a hash, not a credential)
+8bfc7cc5697d38be925fc45514356acccce45144:benchmark/verification/test.manifest.json:generic-api-key:55
+# tests/test_hardening.py line 19: made-up secret-shaped string that the log-redaction test must hide
+ecbe6c240f6b7ecb9094b8035f63a00a18e2c5f7:tests/test_hardening.py:gcp-api-key:19
+# tests/test_hardening.py line 20: made-up secret-shaped string that the log-redaction test must hide
+ecbe6c240f6b7ecb9094b8035f63a00a18e2c5f7:tests/test_hardening.py:generic-api-key:20
+# tests/test_hardening.py line 20: made-up secret-shaped string that the log-redaction test must hide
+ecbe6c240f6b7ecb9094b8035f63a00a18e2c5f7:tests/test_hardening.py:generic-api-key:20
+# tests/test_hardening.py line 36: made-up secret-shaped string that the log-redaction test must hide
+ecbe6c240f6b7ecb9094b8035f63a00a18e2c5f7:tests/test_hardening.py:gcp-api-key:36
+# tests/test_ui.py line 129: Streamlit widget key 'fb_wrong_<id>', not a credential
+97f13a5594931937707fbc27672bdccebcec4377:tests/test_ui.py:generic-api-key:129
