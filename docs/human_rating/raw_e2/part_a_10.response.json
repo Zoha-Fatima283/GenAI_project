@@ -1,0 +1,1 @@
+{"applies":true,"reason":"The endpoint accepts user input for price and category filters, which must be validated against expected business rules, structures, and value ranges."}

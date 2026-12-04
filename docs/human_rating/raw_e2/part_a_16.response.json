@@ -1,0 +1,1 @@
+{"applies":false,"reason":"Personal API keys are reusable authenticators meant for repeated use in scripts, not single-use secrets, out-of-band codes, or TOTPs."}

@@ -1,0 +1,1 @@
+{"applies":true,"reason":"The feature uses refresh tokens, which require revocation functionality as specified in the requirement."}

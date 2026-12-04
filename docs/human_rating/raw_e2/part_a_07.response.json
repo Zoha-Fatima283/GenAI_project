@@ -1,0 +1,1 @@
+{"applies":true,"reason":"The feature uses server-side session tokens for session management, which must be dynamically generated reference or self-contained tokens according to the requirement."}
