@@ -263,7 +263,8 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
             raise HTTPException(422, "unexpected pull request")
         run_id = str(uuid.uuid4())
         s.add(db.Run(id=run_id, status=db.QUEUED, mode="pull_request", description=req.feature_description, target_level=1,
-                     pr_url=req.pr_url, assumptions=[], warnings=["created by a GitHub webhook: confirm the requirements in the interface"]))
+                     pr_url=req.pr_url, assumptions=[], post_review=True,      # allowed repositories only; the review is COMMENT-only
+                     warnings=["created by a GitHub webhook: confirm the requirements in the interface"]))
         db.add_event(s, run_id, "created", "webhook")
         s.commit()
         dispatch(dispatcher.derive, run_id, s)

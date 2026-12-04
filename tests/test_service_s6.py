@@ -6,6 +6,7 @@ import json
 import httpx
 
 from securespec.schemas import EvidenceSpan, Source, Verdict, VerificationResult
+from securespec.service import db
 from tests.gh_helpers import HEAD, pr_routes
 from tests.test_service import Harness
 
@@ -142,6 +143,8 @@ def test_webhook_creates_a_run_for_an_allowed_repository(tmp_path):
     v = h.get(f"/runs/{r.json()['run_id']}").json()
     assert v["mode"] == "pull_request" and v["pr_url"] == PR and v["status"] == "awaiting_confirmation"
     assert any("webhook" in w for w in v["warnings"])
+    with h.sf() as s:                                   # a webhook run must post its result as a COMMENT review once it is confirmed and done
+        assert s.get(db.Run, r.json()["run_id"]).post_review is True
 
 
 def test_webhook_rejects_bad_or_missing_signatures_and_unset_secret(tmp_path):
