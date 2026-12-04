@@ -158,8 +158,11 @@ class GitHubClient:
                             data += chunk
                             if stream_limit and len(data) > stream_limit:
                                 raise GitHubError(200, "too_large", f"response is larger than {stream_limit} bytes")
-                        out = httpx.Response(resp.status_code, headers=resp.headers, content=bytes(data))
-                        return out
+                        # iter_bytes() already decompressed the body, so the copy must not claim it is still encoded: keeping
+                        # "Content-Encoding: gzip" made httpx decompress the plain bytes a second time (DecodingError on every real call).
+                        headers = [(k, v) for k, v in resp.headers.multi_items()
+                                   if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")]
+                        return httpx.Response(resp.status_code, headers=headers, content=bytes(data))
                     resp.read()
                     self._raise_for(resp)
             except httpx.TransportError:
