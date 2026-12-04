@@ -11,6 +11,7 @@ level costs no API calls. Delete the cache to force fresh LLM calls.
 import argparse
 import hashlib
 import json
+import time
 from pathlib import Path
 
 from securespec.capabilities import extract_capabilities
@@ -62,6 +63,7 @@ def main():
     ap.add_argument("--level", type=int, default=1, help="target level when an item has none")
     ap.add_argument("--errors", action="store_true", help="list missed and extra Mandatory items")
     ap.add_argument("--write", help="write the markdown table to this file")
+    ap.add_argument("--pause", type=float, default=0.0, help="seconds to wait after each live LLM call (free-tier quota)")
     args = ap.parse_args()
 
     retriever = default_retriever()
@@ -78,6 +80,7 @@ def main():
         if ckey not in cache["caps"]:
             cache["caps"][ckey] = extract_capabilities(desc)[0]
             save_cache(cache)
+            time.sleep(args.pause)
         cs = derive_candidates(desc, top_k=TOP_K, retriever=retriever, rerank=args.rerank,
                                capabilities=cache["caps"][ckey])
         ranked = [c.requirement.asvs_id for c in cs.candidates]
@@ -86,6 +89,7 @@ def main():
         if jkey not in cache["judge"]:
             cache["judge"][jkey] = judge_candidates(desc, cs.capabilities, cs.candidates).model_dump()
             save_cache(cache)
+            time.sleep(args.pause)
         judged = JudgeResult.model_validate(cache["judge"][jkey])
         judge_results.append(judged)
 
@@ -120,7 +124,9 @@ def main():
     ]
     lines = ["| Metric | Value | Target |", "|---|---|---|"]
     lines += [f"| {name} | {val:.3f} | {tgt} |" for name, val, tgt in rows]
-    table = "\n".join(lines) + f"\n\n{n} descriptions, rerank={args.rerank}, top-{TOP_K}."
+    from securespec.config import settings
+    table = "\n".join(lines) + (f"\n\n{n} descriptions, rerank={args.rerank}, top-{TOP_K}. Model for capabilities and judge: "
+                                f"{settings.llm_model}. Gold lists were written by an AI assistant (no human labellers).")
     print(table)
     if args.write:
         Path(args.write).parent.mkdir(parents=True, exist_ok=True)
