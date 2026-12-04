@@ -54,3 +54,42 @@ def test_panel_escapes_its_title_but_keeps_inner_html():
 def test_css_is_a_single_style_block_with_no_remote_urls():
     assert theme.CSS.strip().startswith("<style>") and theme.CSS.strip().endswith("</style>")
     assert not re.search(r"https?://|@import|url\(", theme.CSS)
+
+
+# ---------------------------------------------------------------- purple accent and step indicator
+def test_steps_marks_done_active_and_counts_without_relying_on_colour():
+    h = theme.steps(3)
+    assert "Step 3 of 4" in h and h.count("is-done") == 2 and h.count("is-active") == 1 and h.count('aria-current="step"') == 1
+    assert "&#10003;" in h                                   # a tick, not only a colour, marks a finished step
+    assert all(label in h for label in theme.STEPS)
+
+
+@pytest.mark.parametrize("bad", [0, -4, 99, None, "<script>", 2.5, True])
+def test_steps_clamps_any_input(bad):
+    h = theme.steps(bad)                                       # never raises, never echoes the input
+    assert "<script" not in h and "Step " in h and h.count("is-active") == 1
+
+
+def test_purple_is_the_interface_accent_but_not_a_verdict_colour():
+    assert theme.PURPLE == "#7C3AED"
+    assert theme.PURPLE in theme.CSS and 'kind="primary"' in theme.CSS
+    verdict_colours = {c for k, (bg, ac) in theme.TONES.items() for c in (bg, ac)} | set(theme.DONUT_COLOURS.values())
+    purples = {theme.PURPLE.upper(), theme.PURPLE_DARK.upper(), theme.PURPLE_SOFT.upper()}
+    assert not purples & {c.upper() for c in verdict_colours}                  # no verdict card or donut slice uses purple
+
+
+def _contrast(a: str, b: str) -> float:
+    def lum(h: str) -> float:
+        r, g, bl = (int(h.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        f = lambda c: c / 12.92 if c <= .03928 else ((c + .055) / 1.055) ** 2.4  # noqa: E731
+        return .2126 * f(r) + .7152 * f(g) + .0722 * f(bl)
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + .05) / (lo + .05)
+
+
+def test_text_colours_meet_wcag_aa_for_small_text():
+    assert _contrast("#FFFFFF", theme.PURPLE) >= 4.5                       # primary button
+    assert _contrast(theme.PURPLE_DARK, "#FFFFFF") >= 4.5                  # links
+    assert _contrast(theme.MUTED, "#FFFFFF") >= 4.5 and _contrast(theme.MUTED, theme.PANEL) >= 4.5
+    for name, (bg, accent) in theme.TONES.items():                         # the note line on every pastel card
+        assert _contrast(accent, bg) >= 4.5, name
