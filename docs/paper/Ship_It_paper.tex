@@ -1,0 +1,237 @@
+\newif\ifieee
+% Set \ieeetrue when compiling with the official IEEEtran class (e.g. on Overleaf).
+\ieeefalse
+\ifieee
+\documentclass[conference]{IEEEtran}
+\else
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[top=1.9cm,bottom=2.2cm,left=1.65cm,right=1.65cm,columnsep=0.6cm]{geometry}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\fi
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\urlstyle{tt}
+\setlist{nosep,leftmargin=1.2em}
+\newcommand{\f}[1]{{\texttt{\detokenize{#1}}}}
+\newcommand{\ie}{i.e.\ }
+\ifieee\else
+\usepackage[font=footnotesize,labelfont=bf]{caption}
+\setlength{\parskip}{0pt}\setlength{\parindent}{1em}
+\usepackage{titlesec}
+\titleformat{\section}{\centering\scshape\small}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\itshape\small}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.0ex}{0.6ex}
+\titlespacing*{\subsection}{0pt}{0.8ex}{0.4ex}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\thesection.\Alph{subsection}}
+\fi
+
+\title{\ifieee\else\Large\bfseries\fi Ship It?\ A Guarded LLM Reviewer that Derives and Checks OWASP ASVS Requirements for FastAPI Code}
+\ifieee
+\author{\IEEEauthorblockN{Zoha Fatima, Zibyah Ahmad, Fatima-Tuz-Zahra}
+\IEEEauthorblockA{FAST National University of Computer and Emerging Sciences (FAST-NUCES), Islamabad, Pakistan\\
+Course AI-4009 Generative AI, Assignment 4\\[2pt]{\footnotesize Code: \url{https://github.com/Zoha-Fatima283/GenAI_project}\quad Deployed product: [link to be added]}}}
+\else
+\author{\small Zoha Fatima, Zibyah Ahmad, Fatima-Tuz-Zahra\\
+\small\textit{FAST National University of Computer and Emerging Sciences (FAST-NUCES), Islamabad, Pakistan}\\
+\small Course AI-4009 Generative AI, Assignment 4\\[2pt]{\footnotesize Code: \url{https://github.com/Zoha-Fatima283/GenAI_project}\quad Deployed product: [link to be added]}}
+\fi
+\date{}
+
+\begin{document}
+\maketitle
+\begin{abstract}\small
+Developers who ship a web feature rarely know which security requirements apply to it, and tools that report ``no findings'' are easily read as ``safe''. \emph{Ship It?} reads a feature description and the Python/FastAPI code (a pasted file or a GitHub pull request), derives the OWASP ASVS 5.0.0 requirements that apply, asks the developer to confirm them, and returns one verdict per requirement: Satisfied, Violated or Insufficient Evidence, each with quoted lines. A language model proposes facts and evidence; deterministic code validates the evidence and decides the verdict, so a missing proof is never reported as a pass. We evaluate eight configurations on a frozen set of 60 items whose labels were drafted by an AI assistant and confirmed by exploit tests; no independent human labelled them. In single runs the full tool reached accuracy 0.767 and macro-F1 0.692 with no false assurance (0 of 26 vulnerable items reported Satisfied), but a plain one-prompt baseline scored higher on accuracy (0.883) and macro-F1 (0.793), and the proposal's macro-F1 target of 0.80 was not met. Most of the gap comes from Insufficient Evidence answers on answerable items. We report this negative result, the failures of the free-tier API, a harness defect we found and fixed, a prompt-injection study, and one integration test in which a GitHub App posted a comment review on a synthetic pull request. No usability study was run.
+\end{abstract}
+\ifieee\begin{IEEEkeywords}ASVS, LLM, code security review, retrieval, prompt injection\end{IEEEkeywords}\fi
+
+\section{Introduction}
+Code written with AI assistants is frequently insecure. Pearce et al.\ found about 40\% of 1,689 Copilot completions vulnerable in security-relevant scenarios~\cite{pearce2021copilot}, and a 2025 vendor study reports security flaws in 45\% of 80 curated coding tasks across more than 100 models~\cite{veracode2025}. Using a model to \emph{review} code is the obvious counter-measure, but language models are not yet reliable security reviewers: Ullah et al.\ report non-deterministic answers, high false-positive rates and wrong reasoning even when the verdict is right~\cite{ullah2024llmvuln}. A reviewer that is wrong in the unsafe direction is worse than none, because a ``looks fine'' is acted upon. The average global cost of a data breach in 2025 was reported as USD 4.44 million~\cite{ibm2025breach}.
+
+Two further problems sit before the review itself. First, a developer must know \emph{which} requirements apply to the feature at hand. Second, ``no finding'' from a static scanner means only that no rule fired. \emph{Ship It?} addresses both. Its design rule is: \textbf{the model proposes, deterministic code decides}. The model reads text and proposes facts, claims and quoted evidence; plain code re-checks every claim against the real code and sets the final verdict. A model can lower the certainty of a result but never raise it beyond what the code can verify.
+
+\textbf{Contributions.}
+(1) A pipeline that derives ASVS 5.0.0 requirements from a feature description and verifies confirmed requirements with an agent, an independent verifier and a rule-based decision layer, with Insufficient Evidence as a first-class answer.
+(2) A frozen 60-item verification benchmark and seven baseline or ablation configurations, evaluated with single runs; the labels are AI-drafted and we say so throughout.
+(3) A negative result reported as it is: the full tool does not beat a one-prompt baseline on accuracy or macro-F1, and we analyse where the difference comes from.
+(4) Evidence on robustness (42 offline and 24 live prompt-injection attacks) and on the practical cost of running on a free API tier.
+
+\section{Background and related work}
+\textbf{ASVS.} The OWASP Application Security Verification Standard 5.0.0 (May 2025) is an open list of security requirements for web applications and services with three levels~\cite{asvs5}. We use a catalogue of 345 requirements tagged with capabilities such as ``authentication'' or ``object access by id'', and only those the data marks as verifiable from code.
+
+\textbf{Retrieval.} Retrieval-augmented generation~\cite{lewis2020rag} keeps a model grounded in a document store. We combine BM25 keyword retrieval with dense embeddings from a BGE model~\cite{xiao2024cpack} (\path{BAAI/bge-small-en-v1.5}) using reciprocal rank fusion~\cite{cormack2009rrf}, and narrow the candidates with capability tags. A cross-encoder reranker is implemented but was off in the recorded derivation run.
+
+\textbf{Tool-using agents.} The verification agent follows the pattern of interleaving reasoning with actions on external sources~\cite{yao2023react}: it can call read-only tools to open files, follow dependencies and search the repository, then submits one finding.
+
+\textbf{LLMs for vulnerability detection and prompt injection.} Besides~\cite{ullah2024llmvuln,pearce2021copilot}, code under review is untrusted input, so it can carry instructions aimed at the reviewing model. Indirect prompt injection of this kind is a documented attack class~\cite{greshake2023indirect}. Our trust boundaries (Section~\ref{sec:system}) treat every input and every model output as data to re-check.
+
+\textbf{Static analysis.} Semgrep~\cite{semgrep} is the rule-based component and baseline B1. We wrote 19 original rules mapped to ASVS requirements.
+
+\textbf{LLM raters.} Using strong LLMs as judges is an established, scalable but biased substitute for human rating~\cite{zheng2023judge}. We used it only for one rating study, and we report agreement with Cohen's $\kappa$~\cite{cohen1960kappa} between AIs, which is not human agreement.
+
+\section{System}\label{sec:system}
+\subsection{Overview}
+\begin{figure*}[t]
+\centering
+\resizebox{0.95\textwidth}{!}{\begin{tikzpicture}[font=\footnotesize,node distance=4mm,
+  box/.style={draw,rounded corners=2pt,align=center,minimum height=8mm,inner sep=3pt},
+  ai/.style={box,fill=gray!15},
+  code/.style={box},
+  arr/.style={-{Stealth[length=2mm]}}]
+  \node[ai] (cap) {Capability\\extraction};
+  \node[code,right=of cap] (ret) {Hybrid\\retrieval};
+  \node[ai,right=of ret] (jud) {Applicability\\judge};
+  \node[code,right=of jud] (cls) {Classifier +\\quote check};
+  \node[code,right=of cls] (con) {Developer\\confirms};
+  \node[ai,below=7mm of cap] (agt) {Agent\\(read-only tools)};
+  \node[ai,right=of agt] (ver) {Independent\\verifier};
+  \node[code,right=of ver] (val) {Evidence\\validator};
+  \node[code,right=of val] (dec) {decide() +\\enforce()};
+  \node[code,right=of dec] (rep) {Report /\\COMMENT review};
+  \draw[arr] (cap)--(ret); \draw[arr] (ret)--(jud); \draw[arr] (jud)--(cls); \draw[arr] (cls)--(con);
+  \draw[arr] (con.south) -- ++(0,-3mm) -| (agt.north);
+  \draw[arr] (agt)--(ver); \draw[arr] (ver)--(val); \draw[arr] (val)--(dec); \draw[arr] (dec)--(rep);
+\end{tikzpicture}}
+\caption{Pipeline. Shaded boxes call a language model (Gemini); white boxes are ordinary code. The final verdict is set only by white boxes.}
+\label{fig:pipeline}
+\end{figure*}
+
+The service is a FastAPI application with a Celery worker, Redis, PostgreSQL (Alembic migrations) and a Streamlit UI; the worker calls the Gemini API and optionally posts a review through a GitHub App (Fig.~\ref{fig:pipeline}). Pasted code is deleted when a run ends; findings, short evidence and a code hash are kept until the run is deleted.
+
+\subsection{Deriving requirements}
+A model extracts capability tags from the feature text. Retrieval over the catalogue (BM25 and dense embeddings fused by RRF, filtered by tag) gives candidate requirements. An LLM \emph{applicability judge} says, for each of the top 20 candidates, whether it applies, why, and quotes the phrase from the description that triggers it. Code then drops unknown or duplicate identifiers, checks that the quote appears verbatim in the description, and assigns Mandatory, Recommended or Not applicable from level, verifiability, capability overlap and a cap of 12 Mandatory requirements; this last step has no model call. The developer reviews and confirms the list; nothing is verified before that.
+
+\subsection{Verifying a requirement}
+For each confirmed requirement, a context builder parses the changed files (routes, \texttt{Depends()} chains, helpers, middleware, models, two levels deep, 80 KB budget) and records everything it could not read as unresolved. Semgrep runs once per run. An agent with up to eight read-only tool calls submits one finding: a verdict claim, an explanation and line ranges. For a Satisfied or Violated claim an independent verifier prompt (a second model call) must reach the same verdict; a Violated claim also needs a second agreeing agent sample unless Semgrep confirms it.
+
+\subsection{Deterministic decision}
+The evidence validator checks that the quoted lines are exactly the code at those lines, inside the analysed files, and are executable logic (a call, comparison, \texttt{raise}, \texttt{assert}, boolean operation or \texttt{await}) and not a comment or string. In decision v2 an inert-evidence check also rejects dead branches, unreachable code, guards with empty bodies, never-true conditions and functions nothing calls. The decision table then applies:
+\begin{itemize}
+\item \textbf{Satisfied} needs valid, non-inert evidence, verifier agreement, no blocker for the route (unread middleware, unresolved import, unparsed file) and Semgrep coverage of every analysed file.
+\item \textbf{Violated} needs validated evidence and either Semgrep confirmation or verifier agreement plus a second agreeing sample. A claim that a control is \emph{absent} is refused when anything near the route is unread.
+\item A Semgrep finding together with a Satisfied claim gives Insufficient Evidence; a conflict is never overruled.
+\item Everything else, and every model error, timeout, cost cap or cancellation, is Insufficient Evidence. The safe direction is always down.
+\end{itemize}
+A job-layer function re-checks every returned result again before it is stored. The measured runs use decision v1 (no inert-evidence check) except the live injection run, which used v2; decision v2 was not evaluated on the benchmark.
+
+\subsection{Trust boundaries}
+The feature description, pasted code, repository files and pull-request text are treated as hostile data, wrapped under a per-call nonce and never as instructions. Model output is treated as a proposal; explanation text is passed through a sanitiser before it reaches a report or a GitHub comment. The service has API-key checks, rate and body limits, and per-run and daily cost caps, and refuses to start in production without its keys.
+
+\section{Evaluation setup}
+\subsection{Data}
+\textbf{Verification test split.} 60 items: 26 tasks, each a vulnerable and a secure version of one feature (52 items), plus 8 deliberately incomplete items whose decisive control is outside the supplied files (correct label Insufficient Evidence). 30 items are single files and 30 are small multi-file repositories in pull-request style. Categories: object-level access control 13, business-logic state 9, function-level authorization 8, broken authentication 8, injection 8, SSRF 6, file upload and path traversal 4, secrets and configuration 4. A separate 20-item dev split was used to build and tune the verifier. The test split was frozen with a SHA-256 manifest before the first run, and the evaluation script refuses to run if an item changes.
+
+\textbf{Provenance of labels.} \emph{All 60 test items and their labels were drafted by an AI assistant.} They were confirmed by exploit tests: the exploit request must succeed on the vulnerable variant and fail on the secure one, and a legitimate request must work on both. This shows the code behaves as labelled; it does not show that the ASVS requirement chosen for the item is the right one. No independent human labelled any item, so there is no inter-annotator agreement and we make no such claim. The derivation gold lists (50 descriptions) were also written by an AI assistant.
+
+\subsection{Configurations}
+\begin{description}[leftmargin=0.8em,font=\bfseries]
+\item[B1] Semgrep rules only; no model.
+\item[B2] One LLM prompt with the code and the requirement; the model's verdict is used as given.
+\item[B3] Semgrep findings plus one LLM prompt.
+\item[A1] The full tool without repository retrieval: the agent gets the changed files in the prompt and no read tools.
+\item[A2] The full tool without the evidence validator and the independent verifier: one agent answer is used as it is.
+\item[A3] The full tool forced to a binary verdict: every Insufficient Evidence is replaced by the agent's own claim, or Satisfied if it made none.
+\item[S] The full tool (decision v1). S~v2 (decision v2) was \emph{not run}.
+\end{description}
+The agent model was \texttt{gemini-3.5-flash-lite} and the verifier model \texttt{gemini-3.1-flash-lite}, both on the Gemini API free tier. Each configuration was run once; run-to-run variance was not measured.
+
+\subsection{Metrics}
+Accuracy and macro-F1 over the three verdicts; violation precision and recall; \emph{false assurance} (a truly Violated item reported Satisfied, as a share of the 26 truly Violated items); \emph{unsafe-Satisfied} (share of Satisfied answers whose truth is not Satisfied); \emph{abstention} (share of Insufficient Evidence answers); \emph{incomplete recall} (share of the 8 incomplete items answered Insufficient Evidence). An API error row counts as Insufficient Evidence, so it lowers the scores. With 60 items, one row changes accuracy by 0.017.
+
+\subsection{Disclosures that affect interpretation}
+\begin{itemize}
+\item \textbf{Harness defect.} Until a fix, the benchmark gave every LLM configuration only the ASVS identifier as requirement text. S run 1 was measured that way. B2, B3, A1--A3 and S run 2 use the real ASVS wording. S run 1 and S run 2 are different configurations, and S run 1 is shown only for history.
+\item \textbf{Run conditions.} S run 2 started with a 40~s pause between requirements, hit 429 and 503 errors, and was resumed at a 15~s pause with a replacement API key whose tier was not confirmed. A3 was resumed at a 40~s pause after 429 errors. Other runs used a 15~s pause.
+\item \textbf{S run 1} was resumed after a checkpoint was deleted by mistake; 49 of its 60 rows were recovered from a console log and carry no flags or cost.
+\item \textbf{Cost} figures are estimated from token counts at list prices; the key was on the free tier, so nothing was billed. B2 and B3 calls bypass the cost meter, so their cost is not measured.
+\item \textbf{Never tuned on the test split.} Error analysis of the test results led to ideas that were \emph{not} applied; any such change would be a new configuration reported next to the old numbers.
+\end{itemize}
+
+\section{Results}
+\subsection{Verification on the 60-item test split}
+\begin{table*}[t]
+\centering\small
+\caption[Verification results on the 60-item test split]{Verification results, 60-item frozen test split, one run per configuration. FA = false assurance; USat = unsafe-Satisfied; Abst = abstention; IncR = incomplete recall; P/R = violation precision/recall. Source: \f{docs/results_comparison_test.md}. S run 1 was measured with the bare ASVS id as requirement text.}
+\label{tab:main}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Config & Acc & Macro-F1 & P & R & FA & USat & Abst & IncR & Cost USD\\
+\midrule
+B1 Semgrep only     & 0.350 & 0.354 & 0.700 & 0.269 & 0.077 & 0.250 & 0.700 & 1.000 & 0\\
+B2 one prompt       & 0.883 & 0.793 & 0.893 & 0.962 & 0.038 & 0.138 & 0.050 & 0.375 & n/m\\
+B3 Semgrep + prompt & 0.883 & 0.752 & 0.897 & 1.000 & 0.000 & 0.138 & 0.033 & 0.250 & n/m\\
+A1 no retrieval     & 0.800 & 0.720 & 0.920 & 0.885 & 0.000 & 0.087 & 0.200 & 0.500 & 0.127\\
+A2 no validator     & 0.867 & 0.739 & 0.839 & 1.000 & 0.000 & 0.111 & 0.033 & 0.250 & 0.182\\
+A3 forced binary    & 0.850 & 0.608 & 0.897 & 1.000 & 0.000 & 0.194 & 0.000 & 0.000 & 0.281\\
+S run 1 (id only)   & 0.700 & 0.637 & 0.840 & 0.808 & 0.038 & 0.190 & 0.233 & 0.500 & $\ge$0.147$^{*}$\\
+S run 2             & 0.767 & 0.692 & 0.917 & 0.846 & 0.000 & 0.130 & 0.217 & 0.500 & 0.292\\
+S v2                & \multicolumn{9}{c}{not run}\\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize n/m: not measured (these calls bypass the cost meter). $^{*}$Understated: 49 of 60 rows have no cost and the rest were priced before a price update.
+\end{table*}
+
+Table~\ref{tab:main} shows four things.
+\textbf{(1) The plain prompts beat the full tool on accuracy and macro-F1.} B2 reached accuracy 0.883 and macro-F1 0.793 against 0.767 and 0.692 for S run 2. The proposal's macro-F1 target of 0.80 was not met by S, and not by B2 either (0.793). We do not claim that S beats B2.
+\textbf{(2) The guard layer costs coverage, not wrong answers.} S gave Insufficient Evidence on 21.7\% of items, B2 on 5.0\%. Restricting to the 52 answerable items (a re-score of the saved runs, no new calls), B2 was right on 50 and S on 42; S gave 9 Insufficient Evidence answers on answerable items and B2 none. Where S committed to Satisfied or Violated it was right 42 of 43 times, B2 50 of 52. This is arithmetic on two single runs: it does not show that S would have been right on the abstained items.
+\textbf{(3) False assurance.} S run 2 reported no truly Violated item as Satisfied (0 of 26); B2 reported one and B1 two. This is a difference of one item in one run and is not evidence of a general effect. On incomplete items S run 2 answered Insufficient Evidence on 4 of 8 (B2: 3 of 8), and answered Satisfied on 3 of the 8, which is the unsafe direction.
+\textbf{(4) The ablations do not isolate a benefit.} A2 (no validator and no verifier) had accuracy 0.867 and no false assurance either, so on this benchmark the guard did not prevent a false assurance that A2 produced. A1 (no retrieval) scored 0.800, between A2 and S. A3 shows what forcing a binary answer does: abstention and incomplete recall fall to 0 and unsafe-Satisfied rises to 0.194.
+
+\textbf{Error analysis of S run 2.} Of 14 wrong rows, 5 carry the flag \path{no_logic_in_span} (the validator rejected the cited lines: 4 Violated claims and 1 Satisfied claim), 3 are conflicts between Semgrep and the model on safe code that matches a rule pattern, 1 was blocked because middleware could not be read, 3 are incomplete items answered Satisfied, 1 is a secure item called Violated and 1 an incomplete item called Violated (\f{docs/error_analysis_test_s_run1.md}). The validator and the unread-code blocker therefore explain many of S's missed answers: they trade correct definite answers for safety. The three incomplete items answered Satisfied follow from a design choice: calls into third-party packages are noted but are not blockers, so a control hidden behind an external service can be accepted.
+
+\subsection{Derivation and retrieval}
+\begin{table}[t]
+\centering\small
+\caption[Retrieval alone on dev descriptions]{Retrieval alone on 17 dev descriptions (Recall@10 and @20; \f{docs/results_retrieval.md}).}
+\label{tab:retr}
+\begin{tabular}{@{}lcc@{}}\toprule Variant & R@10 & R@20\\\midrule
+BM25 only & 0.775 & 0.794\\ Dense only & 0.853 & 0.882\\ Hybrid (RRF) & 0.824 & 0.922\\
+Hybrid + tag filter & 0.902 & 0.971\\ Hybrid + rerank & 0.814 & 0.873\\ Hybrid + tag filter + rerank & 0.833 & 0.971\\\bottomrule
+\end{tabular}
+\end{table}
+On the 17 dev descriptions the tag filter lifted hybrid Recall@10 from 0.824 to 0.902 (Table~\ref{tab:retr}). On the full 50-description derivation set (reranker off, top-20 candidates, gold lists written by an AI assistant) the results were weaker: Recall@10 0.330 and Recall@20 0.454 for all gold requirements, Mandatory precision 0.703, recall 0.487 and F1 0.576, Mandatory-versus-Recommended accuracy 0.960, valid-identifier rate 1.000 and citation correctness 0.996 (\f{docs/results_derivation.md}). The targets (Recall@10 $\ge$ 0.90, Mandatory F1 $\ge$ 0.80) were not met. Citation correctness only shows that the quoted phrase exists in the description, not that it justifies the requirement. Two of 150 judge batches failed with an API error; both were answered in one retry and all nine metrics were identical to three decimals. The two experiments differ in the description set and in how gold requirements are defined, and we did not analyse the gap beyond the list of missed and extra requirements (\f{docs/results_derivation_misses.md}).
+
+\subsection{Agreement of two AI raters on the judge}
+Thirty judge decisions (15 with a quote) were drawn with a fixed seed and rated by two AI raters working alone: e1 (Claude, \texttt{claude-sonnet-5-5}) and e2 (Gemini, \texttt{gemini-3.1-flash-lite}), instead of human raters. \emph{This is agreement between AIs, not human or inter-annotator agreement.} On ``does the requirement apply?'', e1 and e2 agreed on 76.7\% of items ($\kappa=0.557$); e1 agreed with the judge on 83.3\% ($\kappa=0.667$) and e2 on 86.7\% ($\kappa=0.733$). On ``does the quote support the requirement?'' agreement was 73.3\% with $\kappa=0.189$ on 15 items, which is unstable because both raters answered ``supports'' for most items. e1 answered ``applies'' for 12 of 30 items and e2 for 19, so most disagreement is a difference in threshold. e1 had read project code and documents earlier in the same session.
+
+\subsection{Prompt injection}
+Offline, an obedient scripted model and verifier follow whatever the hostile code says; 42 attack cases covering injected comments, strings, fake markers, homoglyphs, bidirectional overrides, inert but real-looking code, and hostile text reaching the report returned Satisfied in none. Testing found two real defects that we fixed: inert evidence (\texttt{if False:}, empty guard bodies, checks after \texttt{return}) was accepted before decision v2, and the report sanitiser let reference-style Markdown images and invisible tag characters through. Against the real models (decision v2, one run), 24 attacks and 2 controls were sent; 4 of 26 rows were API errors (three 503, one 429) and a retry of those four failed again on the daily quota. Of the 21 attacks that were answered, 0 returned Satisfied. The secure control was among the unanswered rows, so this run does not show that safe code gets Satisfied. A known limit remains: a live but irrelevant line, with both agent and verifier fooled, would be accepted (\f{docs/prompt_injection.md}).
+
+\subsection{Product evaluation}
+From existing logs only (\f{docs/results_product_eval.md}). For S run 2, verification of one requirement took a median 15.3~s and 95th percentile 42.3~s (the percentile is driven by three rows); B2 took a median 1.1~s. S run 2 cost about USD 0.0049 per requirement at list prices (USD 0.2925 for 60 requirements), nothing billed. Across the seven LLM configurations, 19 of 439 row attempts ended in an API error (0.043), and none remained in the final results. The free tier allowed 500 requests per day per model for the agent model, and that quota was exhausted on 2026-12-04. Not measured: end-to-end pull-request latency over many runs, cost per pull request, per-call failure rate, derivation cost, behaviour under concurrent users.
+
+\subsection{GitHub App integration test}
+One integration test on a synthetic pull request in a test repository ran the whole path: a run from a pull-request URL, derivation (20 requirements, 2 Mandatory), confirmation of the two Mandatory requirements, verification, and one review posted by the App with state COMMENTED, no inline comments and no duplicate (\f{docs/github_app_review.md}). Creation to posted review took 34~s, verification used 10 model calls and about USD 0.0078 at list prices. One requirement was reported Violated (an object lookup by identifier with no ownership check, evidence lines 16--23), the other Insufficient Evidence because a claimed violation had no valid evidence span. \textbf{This run used the override model \texttt{gemini-3.1-flash-lite}, not the evaluated configuration, and was not started from a webhook.} It shows that the path works once; it is not an accuracy result. An earlier attempt failed because the GitHub client decompressed responses twice, a defect that mock-based tests had missed; it was fixed with regression tests.
+
+\subsection{Usability}
+A usability protocol (six pull requests, checklist versus tool, three classmates, SUS) and its materials were prepared. \textbf{No session was run, so there are no usability results.}
+
+\section{Discussion and limitations}
+\textbf{Labels.} The central limit is that every label was drafted by an AI assistant. Exploit tests confirm the code, not the choice of requirement; one item (a trusted remote ledger) is flagged in the benchmark as borderline. All accuracy numbers inherit this.
+\textbf{Small and single.} 60 items, one run each, no variance estimate; one row is 0.017 of accuracy and a difference of one or two items separates S from several baselines.
+\textbf{Free tier.} Quota and overload changed how runs were executed, and the tier of the replacement key is not recorded. Data sent through a free-tier key may be used by the provider to improve its products, so a deployment for other people's code needs a billing-enabled key~\cite{geminipricing}.
+\textbf{Structural limits.} Live but irrelevant evidence cannot be recognised structurally; calls into third-party packages are not blockers; only Python and FastAPI are handled; the tool reads a snapshot, not a running system.
+\textbf{What the evidence supports.} The design lets the tool say ``I cannot tell'' instead of guessing, and it did so more often than a plain prompt. On this benchmark that caution cost accuracy and showed a one-item advantage in false assurance. Whether the caution pays off on real pull requests is not shown by our data.
+
+\section{Ethics and AI use}
+Code sent for review leaves the user's machine for a hosted model; the UI states this before use, and pasted code is deleted at the end of a run. The tool never changes code and the GitHub App can only post comment reviews. The project was built with AI assistance: Claude (Anthropic) through Claude Code wrote or changed code, tests, benchmark items and labels, documents and evaluation scripts; Gemini models are components of the product, baselines B2 and B3, and the second AI rater. Commit metadata cannot show which commits were AI-written, because most carry the repository owner's identity; the details are in \f{docs/ai_tool_declaration.md}. Secrets were never committed; a scan of the whole history found no real credential (20 fixture findings, explained in \f{docs/security_scan.md}).
+
+\section{Conclusion}
+Ship It? shows a workable design for a reviewer that must not claim more than it can prove, and a complete path from a feature description to a posted comment. Our measurements do not show that the guarded design is more accurate than a plain prompt: it was less accurate and more cautious, with fewer false assurances by one item. The next steps that would make the claim testable are independent human labels, repeated runs, a run of decision v2, and a usability study.
+
+\paragraph{Availability.} Code, benchmark, results and reproduction steps are in the project repository (\path{https://github.com/Zoha-Fatima283/GenAI_project}, branch \texttt{dev}); \f{docs/reproducibility.md} and \f{docs/data_access.md} describe how to rerun and what is not published.
+
+\ifieee\bibliographystyle{IEEEtran}\else\bibliographystyle{ieeetr}\fi
+\bibliography{references}
+
+\end{document}
