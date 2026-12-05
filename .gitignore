@@ -28,3 +28,10 @@ benchmark/verification/labels_b.json
 
 # judge decisions behind the AI rating; kept local on purpose
 docs/human_rating/judge_key.csv
+
+# secrets and local demo state: never commit
+.env.*
+!.env.example
+*.pem
+*.key
+.demo/
