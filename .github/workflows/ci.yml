@@ -44,7 +44,7 @@ jobs:
           POSTGRES_PASSWORD=ci DOMAIN=example.org docker compose -f docker-compose.yml -f compose.prod.yml config -q
       - name: Build images
         run: |
-          docker build -t shipit-api .
+          docker build -f Dockerfile.api -t shipit-api .
           docker build -f Dockerfile.ui -t shipit-ui .
   audit:
     runs-on: ubuntu-latest

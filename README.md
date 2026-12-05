@@ -1,3 +1,14 @@
+---
+title: Ship It? ASVS requirement checker
+emoji: 🛡️
+colorFrom: green
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Derive OWASP ASVS requirements and check FastAPI code against them
+---
+
 # Ship It? — Intent-Aware Security Requirement Derivation for Python/FastAPI
 
 **AI-4009 Generative AI · FAST-NUCES · Department of Computer Science · Section CS-B**
@@ -94,7 +105,7 @@ tests/                     pytest suite, offline, no API key needed
 benchmark/                 Derivation dev set; verification dev items (20) and the frozen test split
 docs/                      Results, runbook, verification doc, AI card, component notes
 migrations/, alembic.ini   Alembic database migrations
-Dockerfile, Dockerfile.ui, docker-compose.yml, compose.prod.yml, deploy/   Containers and production proxy
+Dockerfile (single-container Hugging Face Space, see docs/deployment.md), Dockerfile.api, Dockerfile.ui, docker-compose.yml, compose.prod.yml, deploy/   Containers and production proxy
 .github/                   CI, CD, Dependabot, templates
 ```
 
