@@ -89,15 +89,16 @@ Each technique has three lines: what it does, where it lives, and why it is in t
 4. [Configuration](#configuration)
 5. [Run with Docker Compose](#run-with-docker-compose)
 6. [Run on the host (db and redis in Docker)](#run-on-the-host-db-and-redis-in-docker)
-7. [Using the app](#using-the-app)
-8. [GitHub App and pull request review](#github-app-and-pull-request-review)
-9. [Tests and checks](#tests-and-checks)
-10. [Evaluation](#evaluation)
-11. [Deployment](#deployment)
-12. [Current status](#current-status-2026-12-05)
-13. [Repository layout](#repository-layout)
-14. [AI tool declaration](#ai-tool-declaration)
-15. [Security](#security)
+7. [Demo run](#demo-run)
+8. [Using the app](#using-the-app)
+9. [GitHub App and pull request review](#github-app-and-pull-request-review)
+10. [Tests and checks](#tests-and-checks)
+11. [Evaluation](#evaluation)
+12. [Deployment](#deployment)
+13. [Current status](#current-status-2026-12-05)
+14. [Repository layout](#repository-layout)
+15. [AI tool declaration](#ai-tool-declaration)
+16. [Security](#security)
 
 ## Architecture
 
@@ -332,6 +333,21 @@ Use this to run the API, worker and UI from your own Python environment. Run eac
 
 9. Stop each process with Ctrl+C. Stop the containers with `docker compose stop db redis` (they stay, with data) or `docker compose down` (containers removed, data volumes kept).
 
+## Demo run
+
+For a demonstration on this machine, three scripts in `scripts/` (Windows PowerShell, from the repository root) start, check and stop everything. Prerequisites are the same as for "Run on the host": Docker Desktop running, the virtual environment with the requirements installed, and a filled-in `.env`. The scripts read secrets from the git-ignored `.env` and never print them. `SERVICE_API_KEY` must be set in `.env`: `start_demo.ps1` stops before starting anything if it is missing, and passes it to the API and UI windows as a process environment variable (the UI does not read `.env` itself).
+
+```powershell
+$env:NGROK_DOMAIN = "your-name.ngrok-free.dev"   # your own static ngrok domain; not stored in the repository
+.\scripts\start_demo.ps1                         # add -NoTunnel for local URLs only
+.\scripts\check_demo.ps1                         # HTTP checks of the API and the UI; does not call Gemini
+.\scripts\stop_demo.ps1
+```
+
+`start_demo.ps1` starts db and redis with Docker Compose and waits until they are healthy. It then opens the API (port 8000), the Celery worker and the Streamlit UI (port 8501) in separate windows, and ngrok for port 8501. It prints the local URL (http://127.0.0.1:8501) and the public URL (`https://` plus your domain). `stop_demo.ps1` closes those windows and stops the containers it started (they are kept, with their data; it never runs `docker compose down`).
+
+The demo is not always-on: it is reachable only while this computer, Docker, the windows and ngrok are running. The worker has no HTTP check; look for `celery@... ready.` in its window.
+
 ## Using the app
 
 The page has two views, **Analyse** and **Dashboard**, and every Analyse screen shows "Step n of 4" (Analyse, Confirm, Verify, Report).
@@ -436,7 +452,7 @@ securespec/            Python package
   service/             FastAPI app, Celery worker, jobs, database models, hardening
   ui/                  Streamlit interface, theme, API client
   verify/              Semgrep runner and rules, evidence validator, decision rules, agent, verifier, benchmark code
-scripts/               Data import, evaluation, environment checks (check_gemini.py, check_env.py), dev.ps1
+scripts/               Data import, evaluation, environment checks (check_gemini.py, check_env.py), dev.ps1, demo scripts (start_demo.ps1, check_demo.ps1, stop_demo.ps1)
 tests/                 pytest suite (offline, no API key needed)
 benchmark/             Derivation and verification datasets, including the frozen test split
 migrations/            Alembic migrations (alembic.ini at the root)
