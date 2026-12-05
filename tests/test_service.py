@@ -11,6 +11,7 @@ from securespec.pipeline import DerivationRun
 from securespec.schemas import AsvsRequirement, DerivedRequirement, EvidenceSpan, ReqClass, Source, Verdict, VerificationResult
 from securespec.service import db, jobs
 from securespec.service.api import create_app
+from securespec.service.errors import MSG_PR_NOT_FOUND
 from securespec.service.jobs import Deps, InlineDispatcher, unavailable_verifier
 from securespec.service.settings import ServiceSettings
 from tests.gh_helpers import HEAD, fake_github, pr_routes
@@ -41,7 +42,7 @@ def satisfied_verifier(r, ctx):
 
 
 class Harness:
-    def __init__(self, tmp_path, derive=None, verifier=None, key="", github=None, run_timeout_s=5.0, workers=3, **settings_kw):
+    def __init__(self, tmp_path, derive=None, verifier=None, key="", github=None, run_timeout_s=5.0, workers=3, early_github=None, **settings_kw):
         # TEST_DATABASE_URL=postgresql+psycopg://... runs the same tests against PostgreSQL (tables are recreated per test)
         self.engine = db.make_engine(os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 't.db'}")
         db.Base.metadata.drop_all(self.engine)
@@ -52,7 +53,7 @@ class Harness:
         self.deps = Deps(session_factory=self.sf, settings=self.settings, derive=derive or fake_derive(),
                          verifier=verifier or satisfied_verifier,
                          github_client_factory=github or (lambda: pytest.fail("GitHub must not be used")))
-        self.app = create_app(self.settings, self.engine, InlineDispatcher(self.deps))
+        self.app = create_app(self.settings, self.engine, InlineDispatcher(self.deps), github_client_factory=early_github)
         self.http = TestClient(self.app)
         self.headers = {"X-API-Key": key} if key else {}
 
@@ -234,7 +235,7 @@ def test_derivation_failure_hides_internal_details(tmp_path):
 
 def test_known_validation_errors_are_shown(tmp_path):
     h = Harness(tmp_path, derive=lambda d, l: (_ for _ in ()).throw(ValueError("feature description is too short")))
-    assert h.get(f"/runs/{h.create()}").json()["error"] == "ValueError: feature description is too short"
+    assert h.get(f"/runs/{h.create()}").json()["error"] == "feature description is too short"      # no exception class name
 
 
 def test_dispatch_failure_marks_the_run_failed_and_returns_503(tmp_path):
@@ -427,8 +428,8 @@ def test_github_failure_fails_the_run_with_a_safe_message(tmp_path):
     run_id = h.create(code=None, pr_url="https://github.com/acme/shop/pull/5")
     h.post(f"/runs/{run_id}/confirm")
     v = h.get(f"/runs/{run_id}").json()
-    assert v["status"] == "failed" and v["error"].startswith("NotFound: GitHub API error 404")
-    assert "ghp_" not in str(v)
+    assert v["status"] == "failed" and v["error"] == MSG_PR_NOT_FOUND
+    assert "NotFound" not in str(v) and "GitHub API error" not in str(v) and "ghp_" not in str(v)
     assert h.events(run_id)[-1] == "failed"
 
 

@@ -179,7 +179,7 @@ Variables from [.env.example](.env.example):
 | `GITHUB_TOKEN` | Personal-token fallback for GitHub. Keep empty when using the App | Optional |
 | `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY_PATH`, `GITHUB_INSTALLATION_ID` | GitHub App identity. With all three the worker uses the App | Optional (pull request mode) |
 | `GITHUB_WEBHOOK_SECRET` | Secret for the `X-Hub-Signature-256` check | Optional (webhook mode) |
-| `GITHUB_ALLOWED_REPOS` | Comma-separated `owner/repo` list allowed to trigger runs by webhook. Empty means none | Optional |
+| `GITHUB_ALLOWED_REPOS` | Comma-separated `owner/repo` list allowed to trigger runs by webhook. Empty means none for webhooks. A pull request URL entered in the app is also checked against the list when it is not empty; an empty list leaves manual runs open | Optional |
 | `PUBLIC_URL` | Base URL of the UI, used in review links | Optional |
 | `VERIFIER` | Verifier entry point (`securespec.verify:verify_requirement`) | Optional |
 | `RUN_TIMEOUT_S`, `DERIVE_TIMEOUT_S`, `VERIFY_WORKERS` | Time limits and parallelism | Optional |

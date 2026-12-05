@@ -8,7 +8,9 @@ Only confirmed requirements are verified. Nothing here changes code or talks to 
 import ast
 import hashlib
 import hmac
+import logging
 import uuid
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -20,13 +22,14 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from securespec.config import settings as app_settings
-from securespec.github_client import parse_pr_url, verify_webhook_signature
+from securespec.github_client import GitHubClient, GitHubError, parse_pr_url, verify_webhook_signature
 from securespec.limits import MAX_BYTES
 from securespec.pipeline import DerivationRun
 from securespec.report import Report, build_report, render_markdown
 from securespec.review import confirm, confirmed_requirements, demote, promote, remove
 from securespec.schemas import RunInput, VerificationResult
 from securespec.service import db
+from securespec.service.errors import MSG_GITHUB_DOWN, MSG_REPO_NOT_ENABLED, github_message
 from securespec.service.hardening import BodyLimitMiddleware, RateLimiter, RequestIdMiddleware, production_problems
 from securespec.service.jobs import Dispatcher
 from securespec.service.settings import ServiceSettings
@@ -139,7 +142,11 @@ def view(run: db.Run) -> RunView:
         context=run.context, warnings=list(run.warnings or []), error=run.error)               # never includes the code
 
 
-def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher) -> FastAPI:
+log = logging.getLogger("securespec.service")
+
+
+def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher,
+               github_client_factory: Callable[[], GitHubClient] | None = None) -> FastAPI:
     problems = production_problems(settings.environment, settings.service_api_key.get_secret_value(),
                                    app_settings.gemini_api_key.get_secret_value(), settings.github_webhook_secret.get_secret_value(),
                                    settings.github_allowed_repos, settings.auto_create_tables)
@@ -164,6 +171,30 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
         spent = s.execute(select(func.coalesce(func.sum(db.Run.cost_usd), 0.0)).where(db.Run.created_at >= start)).scalar_one()
         if spent >= settings.daily_cost_cap_usd:
             raise HTTPException(429, "the daily model-spend limit of this deployment has been reached; try again tomorrow")
+
+    def check_pull_request(pr_url: str) -> None:
+        """Before a run exists: is the repository enabled and does the pull request exist? One GitHub read, no model call, so a
+        wrong link is refused at once instead of failing after the user has waited through derivation. The allow-list applies here
+        only when it is set (an empty list keeps manual runs open, as before); for webhooks an empty list still means none."""
+        owner, repo, number = parse_pr_url(pr_url)
+        allowed = {x.strip().lower() for x in settings.github_allowed_repos.split(",") if x.strip()}
+        if allowed and f"{owner}/{repo}".lower() not in allowed:
+            raise HTTPException(422, MSG_REPO_NOT_ENABLED)
+        if github_client_factory is None:
+            return
+        client = None
+        try:
+            client = github_client_factory()
+            client.get_pull_request(owner, repo, number)
+        except GitHubError as e:
+            log.warning("pull request check refused %s/%s#%s: %s", owner, repo, number, e)       # technical detail: log only
+            msg = github_message(e)
+            raise HTTPException(503 if msg == MSG_GITHUB_DOWN else 422, msg) from None
+        except Exception:                      # no GitHub credentials configured, bad key file: the job reports it, as before
+            log.exception("pull request check could not run for %s/%s#%s", owner, repo, number)
+        finally:
+            if client is not None:
+                client.close()
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -286,6 +317,8 @@ def create_app(settings: ServiceSettings, engine: Engine, dispatcher: Dispatcher
 
     @router.post("", status_code=202, response_model=CreatedRun, responses={413: {"description": "request body too large"}, 503: {"description": "job queue unavailable"}})
     def create_run(req: CreateRunRequest, s: Session = Depends(get_session), _rate: None = Depends(limit_rate)):
+        if req.pr_url:
+            check_pull_request(req.pr_url)
         run_id = str(uuid.uuid4())
         s.add(db.Run(id=run_id, status=db.QUEUED, mode="snippet" if req.code else "pull_request",
                      description=req.feature_description.strip(), target_level=req.target_level, pr_url=req.pr_url,

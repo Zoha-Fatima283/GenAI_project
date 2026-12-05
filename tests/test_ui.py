@@ -267,3 +267,36 @@ def test_form_screen_is_step_one_and_keeps_the_privacy_notice(monkeypatch):
     assert "Step 1 of 4" in " ".join(m.value for m in at.markdown)
     assert any(render.PRIVACY_NOTICE == i.value for i in at.info)
     assert [b for b in at.button if b.label == "Derive requirements"][0].disabled
+
+
+def test_refused_pull_request_shows_the_plain_message_in_an_error_box_on_the_same_step(monkeypatch):
+    from securespec.service.errors import MSG_PR_NOT_FOUND
+
+    class Refusing(FakeApi):
+        def create_run(self, *a): raise ApiError(422, MSG_PR_NOT_FOUND)
+
+    at = make(monkeypatch, Refusing(), run_id=None)
+    at.checkbox(key="privacy_ok").check().run()
+    at.text_area[0].set_value("Invoice endpoint for logged-in users")
+    [r for r in at.radio if r.label == "Code to check"][0].set_value("GitHub pull request URL").run()
+    [t for t in at.text_input if t.label == "Pull request URL"][0].set_value("https://github.com/Zoha-Fatima283/shipit-test/pull/9999")
+    [b for b in at.button if b.label == "Derive requirements"][0].click()
+    at.run()
+    assert not at.exception
+    assert [e.value for e in at.error] == [MSG_PR_NOT_FOUND]                       # a normal error box with the clean text
+    assert "run_id" not in at.session_state or not at.session_state["run_id"]       # still on the first step
+    assert [b for b in at.button if b.label == "Derive requirements"]               # the form is still there
+
+
+def test_api_client_turns_a_422_detail_into_the_plain_message():
+    import httpx
+
+    from securespec.service.errors import MSG_REPO_NOT_ENABLED
+
+    def handler(req):
+        return httpx.Response(422, json={"detail": MSG_REPO_NOT_ENABLED})
+
+    c = ApiClient("http://x", transport=httpx.MockTransport(handler))
+    with pytest.raises(ApiError) as ei:
+        c.create_run("d" * 12, None, "https://github.com/a/b/pull/1", 1, [])
+    assert ei.value.message == MSG_REPO_NOT_ENABLED and ei.value.status == 422
