@@ -90,7 +90,7 @@ python -m scripts.make_product_eval                   # latency, cost and failur
 
 ## 5. Running the whole product
 
-Local stack (README, "Run with Docker Compose"):
+Local stack (README, "Running with Docker Compose"):
 
 ```powershell
 docker compose up --build

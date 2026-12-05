@@ -87,15 +87,15 @@ Each technique has three lines: what it does, where it lives, and why it is in t
 2. [Architecture](#architecture)
 3. [Prerequisites](#prerequisites)
 4. [Configuration](#configuration)
-5. [Run with Docker Compose](#run-with-docker-compose)
-6. [Run on the host (db and redis in Docker)](#run-on-the-host-db-and-redis-in-docker)
-7. [Demo run](#demo-run)
+5. [Quick start (one command)](#quick-start-one-command)
+6. [Running with Docker Compose](#running-with-docker-compose)
+7. [Run on the host (db and redis in Docker)](#run-on-the-host-db-and-redis-in-docker)
 8. [Using the app](#using-the-app)
 9. [GitHub App and pull request review](#github-app-and-pull-request-review)
-10. [Tests and checks](#tests-and-checks)
+10. [Running tests](#running-tests)
 11. [Evaluation](#evaluation)
 12. [Deployment](#deployment)
-13. [Current status](#current-status-2026-12-05)
+13. [Current status (2026-12-05)](#current-status-2026-12-05)
 14. [Repository layout](#repository-layout)
 15. [AI tool declaration](#ai-tool-declaration)
 16. [Security](#security)
@@ -195,9 +195,43 @@ Do not set `SEMGREP_BIN` for Docker Compose. The image provides it, and an empty
 
 Model names and access change over time. Run `python -m scripts.check_gemini`. It lists the models and sends one tiny request to each configured model, printing `ok` or the HTTP code. `python -m scripts.check_env` checks the configuration without printing any value.
 
-## Run with Docker Compose
+## Quick start (one command)
 
-This starts PostgreSQL, Redis, the API, the worker and the UI. All ports are bound to `127.0.0.1`.
+Three scripts in `scripts/` start, check and stop the whole demo on one Windows machine, from the repository root.
+
+Before the first run:
+
+- Docker Desktop is running.
+- `.env` exists: copy `.env.example` to `.env` and fill it in. `GEMINI_API_KEY` and `SERVICE_API_KEY` must be set; `start_demo.ps1` stops before starting anything if `SERVICE_API_KEY` is missing. `DATABASE_URL` and `REDIS_URL` are already in `.env.example`.
+- The Python virtual environment `.venv` exists with `requirements.txt` and `requirements-ui.txt` installed (the script uses `.venv\Scripts\python.exe`, otherwise `python`), and the ASVS data file is built (see [Prerequisites](#prerequisites)).
+- For the public link: ngrok is installed and on the `PATH`, and `NGROK_DOMAIN` is set to the static ngrok domain, as in the first line below. The domain is not stored in any script.
+
+```powershell
+$env:NGROK_DOMAIN = "mullets-luminance-wife.ngrok-free.dev"
+powershell -ExecutionPolicy Bypass -File .\scripts\start_demo.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\check_demo.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\stop_demo.ps1
+```
+
+To run without the public link, add `-NoTunnel` to the start command (`NGROK_DOMAIN` is then not needed):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start_demo.ps1 -NoTunnel
+```
+
+| Script | What it does |
+|---|---|
+| `start_demo.ps1` | Starts db and redis with Docker Compose and waits until both are healthy. Then opens the API (port 8000), the Celery worker and the Streamlit UI (port 8501) in separate windows, and ngrok for port 8501. `DATABASE_URL` and `REDIS_URL` point at `127.0.0.1` for those windows only; `.env` is not changed. `SERVICE_API_KEY` is passed to the API and UI windows as an environment variable. Secrets are never printed. It prints the local URL (http://127.0.0.1:8501) and, unless `-NoTunnel`, the public URL. If a start fails, it closes what it opened and removes its state file. |
+| `check_demo.ps1` | Calls the API `/health` and `/ready` and the UI over HTTP, and the public URL when `NGROK_DOMAIN` is set. It does not call Gemini. Exit code 1 if a check fails. |
+| `stop_demo.ps1` | Closes the windows that `start_demo.ps1` opened and stops the containers it started (they are kept, with their data). It never runs `docker compose down`. |
+
+The worker has no HTTP check. In the worker window, wait for the line `celery@... ready.` with the tasks `securespec.derive_run` and `securespec.verify_run` listed; the first task can take about two minutes while models load.
+
+The demo runs only while this computer, Docker, the windows and ngrok are running. It uses ports 8000 and 8501 and the db and redis containers, so do not run it together with the Docker Compose stack below.
+
+## Running with Docker Compose
+
+This starts PostgreSQL, Redis, the API, the worker and the UI with one command, `docker compose up --build`, from the repository root (step 4 below). All ports are bound to `127.0.0.1`: the UI is on http://127.0.0.1:8501 and the API on http://127.0.0.1:8000. It needs the `.env` file (step 3) and the ASVS data file in `./data` (step 2). It has no ngrok tunnel.
 
 1. Clone the repository and enter it.
 
@@ -333,21 +367,6 @@ Use this to run the API, worker and UI from your own Python environment. Run eac
 
 9. Stop each process with Ctrl+C. Stop the containers with `docker compose stop db redis` (they stay, with data) or `docker compose down` (containers removed, data volumes kept).
 
-## Demo run
-
-For a demonstration on this machine, three scripts in `scripts/` (Windows PowerShell, from the repository root) start, check and stop everything. Prerequisites are the same as for "Run on the host": Docker Desktop running, the virtual environment with the requirements installed, and a filled-in `.env`. The scripts read secrets from the git-ignored `.env` and never print them. `SERVICE_API_KEY` must be set in `.env`: `start_demo.ps1` stops before starting anything if it is missing, and passes it to the API and UI windows as a process environment variable (the UI does not read `.env` itself).
-
-```powershell
-$env:NGROK_DOMAIN = "your-name.ngrok-free.dev"   # your own static ngrok domain; not stored in the repository
-.\scripts\start_demo.ps1                         # add -NoTunnel for local URLs only
-.\scripts\check_demo.ps1                         # HTTP checks of the API and the UI; does not call Gemini
-.\scripts\stop_demo.ps1
-```
-
-`start_demo.ps1` starts db and redis with Docker Compose and waits until they are healthy. It then opens the API (port 8000), the Celery worker and the Streamlit UI (port 8501) in separate windows, and ngrok for port 8501. It prints the local URL (http://127.0.0.1:8501) and the public URL (`https://` plus your domain). `stop_demo.ps1` closes those windows and stops the containers it started (they are kept, with their data; it never runs `docker compose down`).
-
-The demo is not always-on: it is reachable only while this computer, Docker, the windows and ngrok are running. The worker has no HTTP check; look for `celery@... ready.` in its window.
-
 ## Using the app
 
 The page has two views, **Analyse** and **Dashboard**, and every Analyse screen shows "Step n of 4" (Analyse, Confirm, Verify, Report).
@@ -382,7 +401,7 @@ Setup, in short (the full checklist is [docs/github_app_review_checklist.md](doc
 
 Integration test: run `3c5b3962` analysed pull request #2 of a small synthetic test repository, and the App posted one COMMENT review on it. This was an integration test with the **override model `gemini-3.1-flash-lite`, not the evaluated configuration**, on one synthetic pull request. It shows that the path works. It is **not an accuracy result**. Details, including the first attempt that failed on a client bug that has since been fixed, and what could not be recorded: [docs/github_app_review.md](docs/github_app_review.md).
 
-## Tests and checks
+## Running tests
 
 CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on pushes to `main` and on pull requests, in three jobs: `test`, `compose` and `audit`.
 
@@ -398,8 +417,8 @@ Run the same checks locally, from the repository root with the virtual environme
 pip install -r requirements-dev.txt
 $env:GEMINI_API_KEY = ""
 python -m pytest -q
-ruff check .
 ruff check securespec tests scripts migrations benchmark   # the exact CI scope
+ruff check .                                               # the whole repository
 & $env:SEMGREP_BIN --test --metrics=off securespec/verify/rules
 ```
 
@@ -425,7 +444,13 @@ The numbers live in the result files, not here. [docs/results_index.md](docs/res
 
 ## Deployment
 
-The repository contains the production setup: a compose override with a TLS proxy ([compose.prod.yml](compose.prod.yml), [deploy/Caddyfile](deploy/Caddyfile)), a deploy workflow ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)) that uses repository secrets, and the steps in the Production section of [docs/runbook.md](docs/runbook.md). Production mode (`ENVIRONMENT=production`) hides the interactive API docs and refuses to start without the required keys.
+**Public link: https://mullets-luminance-wife.ngrok-free.dev**
+
+Hosted on the team laptop through an ngrok tunnel and available during the evaluation period, not always-on. ngrok shows a one-time warning page; click **Visit Site**.
+
+If the link does not answer, run it locally with the commands in [Quick start (one command)](#quick-start-one-command) (add `-NoTunnel`), or with [Docker Compose](#running-with-docker-compose).
+
+The repository also contains a separate production setup that the public link does not use: a compose override with a TLS proxy ([compose.prod.yml](compose.prod.yml), [deploy/Caddyfile](deploy/Caddyfile)), a deploy workflow ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)), and the steps in the Production section of [docs/runbook.md](docs/runbook.md). Production mode (`ENVIRONMENT=production`) hides the interactive API docs and refuses to start without the required keys.
 
 ## Current status (2026-12-05)
 
@@ -435,7 +460,15 @@ Done:
 - FastAPI service, Celery worker, PostgreSQL with Alembic migrations, Streamlit UI, dashboard, feedback buttons, hardening (limits, redaction, cost caps, production checks).
 - The 60-item frozen test set and the measured configurations listed in [docs/results_index.md](docs/results_index.md).
 - GitHub client with a comment-only review, and one real review posted on a synthetic pull request by the GitHub App ([docs/github_app_review.md](docs/github_app_review.md)).
+- One-command demo scripts ([Quick start](#quick-start-one-command)) and a public link through an ngrok tunnel on the team laptop ([Deployment](#deployment)).
 - CI with `test`, `compose` and `audit` jobs.
+- Project documents: [docs/architecture.md](docs/architecture.md), [docs/ai_card.md](docs/ai_card.md), [docs/reproducibility.md](docs/reproducibility.md), [docs/data_access.md](docs/data_access.md), [docs/lean_canvas.md](docs/lean_canvas.md), [docs/prd.md](docs/prd.md), and the paper source in [docs/paper/](docs/paper/).
+
+Open:
+
+- Pull request #16 (a Dependabot update of `sentence-transformers` from 5 to 6) is left open on purpose.
+- Pull request #18 (a single-container Hugging Face Space image) is left open on purpose.
+- The GitHub App review test with the evaluated model `gemini-3.5-flash-lite` (Attempt 3) is not recorded yet; see [docs/github_app_review.md](docs/github_app_review.md).
 
 Known limitations:
 
