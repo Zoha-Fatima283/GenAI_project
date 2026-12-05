@@ -530,3 +530,69 @@ def test_installation_id_from_text():
     assert installation_id_from("12345") == 12345 and installation_id_from(" 7 ") == 7
     assert installation_id_from("") is None and installation_id_from("abc") is None and installation_id_from("0") is None
     assert installation_id_from(None) is None and installation_id_from("-3") is None
+
+
+# ---------------------------------------------------------------- real GitHub answers are gzip-compressed
+# Regression: _request read the body with iter_bytes() (which already decompresses it) and then built a new httpx.Response from the
+# ORIGINAL headers, including "Content-Encoding: gzip", so httpx decompressed the plain bytes a second time and every real call
+# failed with "DecodingError: Error -3 while decompressing data: incorrect header check". The mocks above had no such header.
+def gz_response(status: int, body: bytes, content_type: str = "application/json") -> httpx.Response:
+    import gzip
+    return httpx.Response(status, content=gzip.compress(body), headers={"Content-Encoding": "gzip", "Content-Type": content_type})
+
+
+def gz_json(obj, status: int = 200) -> httpx.Response:
+    return gz_response(status, json.dumps(obj).encode("utf-8"))
+
+
+def test_get_pull_request_reads_a_gzip_response():
+    c, _ = make_client({("GET", "/repos/acme/shop/pulls/7"): gz_json(pr_payload())})
+    pr = c.get_pull_request("acme", "shop", 7)
+    assert pr.title == "Add invoices" and pr.head_sha == HEAD
+
+
+def test_list_pull_files_reads_a_gzip_response():
+    files = [{"filename": "app/main.py", "status": "added", "additions": 20, "deletions": 0, "patch": "@@ -0,0 +1 @@\n+x = 1"}]
+    c, _ = make_client({("GET", "/repos/acme/shop/pulls/7/files"): gz_json(files)})
+    got, truncated = c.list_pull_files("acme", "shop", 7)
+    assert [f.path for f in got] == ["app/main.py"] and truncated is False
+
+
+def test_get_file_reads_a_gzip_response_and_keeps_non_ascii_text():
+    text = "x = 'häß'\n" * 50
+    c, _ = make_client({("GET", "/repos/acme/shop/contents/app/main.py"): gz_response(200, text.encode("utf-8"), "text/plain")})
+    assert c.get_file("acme", "shop", "app/main.py", HEAD) == text
+
+
+def test_download_archive_reads_a_gzip_response_byte_for_byte():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("repo-1/app/main.py", "x = 1\n")
+    c, _ = make_client({("GET", f"/repos/acme/shop/zipball/{HEAD}"): gz_response(200, buf.getvalue(), "application/zip")})
+    assert c.download_archive("acme", "shop", HEAD) == buf.getvalue()
+
+
+def test_post_review_reads_a_gzip_response():
+    c, seen = make_client({("POST", "/repos/acme/shop/pulls/7/reviews"): gz_json({"id": 99, "html_url": "https://github.com/acme/shop/pull/7#r"}, 200)})
+    r = c.post_review("acme", "shop", 7, commit_id=HEAD, body="summary")
+    assert r.id == 99 and r.url.endswith("#r") and len(seen) == 1                      # still exactly one POST
+
+
+def test_the_size_limit_counts_decompressed_bytes_not_compressed_ones():
+    """A small gzip body that expands past the limit must still be refused (the limit is on what the code would read)."""
+    big = b"a" * (client_mod.MAX_FILE_BYTES + 1)
+    c, _ = make_client({("GET", "/repos/acme/shop/contents/big.py"): gz_response(200, big, "text/plain")})
+    with pytest.raises(GitHubError) as e:
+        c.get_file("acme", "shop", "big.py", HEAD)
+    assert e.value.kind == "too_large"
+
+
+def test_a_plain_response_without_content_encoding_still_works():
+    c, _ = make_client({("GET", "/repos/acme/shop/pulls/7"): httpx.Response(200, json=pr_payload())})
+    assert c.get_pull_request("acme", "shop", 7).number == 7
+
+
+def test_the_rebuilt_response_never_carries_a_content_encoding_for_decoded_bytes():
+    c, _ = make_client({("GET", "/repos/acme/shop/pulls/7"): gz_json(pr_payload())})
+    resp = c._request("GET", "/repos/acme/shop/pulls/7")
+    assert "content-encoding" not in resp.headers and resp.json()["title"] == "Add invoices"
