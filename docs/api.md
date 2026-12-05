@@ -15,7 +15,7 @@ Editing and confirming are accepted only in `awaiting_confirmation` (otherwise 4
 
 | Method and path | Purpose | Success | Errors |
 |---|---|---|---|
-| `POST /runs` | Create a run from a feature description and either pasted `code` or a `pr_url`. Stores the run and queues derivation | 202 with the run id | 401, 413, 422 (input rules), 429, 503 (queue unavailable) |
+| `POST /runs` | Create a run from a feature description and either pasted `code` or a `pr_url`. For a `pr_url` it first reads the pull request from GitHub once (no model call) and refuses a missing pull request or a repository that is not in `GITHUB_ALLOWED_REPOS` (when that list is set). Stores the run and queues derivation | 202 with the run id | 401, 413, 422 (input rules; pull request not found; repository not enabled), 429, 503 (queue unavailable; GitHub did not answer) |
 | `GET /runs` | List runs (query `limit`) | 200 | 401, 422, 429 |
 | `GET /runs/{run_id}` | One run: status, mode, description, counts, requirements, results | 200 | 401, 404, 422, 429 |
 | `DELETE /runs/{run_id}` | Delete a run and its findings | 204 | 401, 404, 409 (run still being processed), 422, 429 |

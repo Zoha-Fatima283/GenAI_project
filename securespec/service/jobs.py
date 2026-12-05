@@ -11,6 +11,7 @@ Safety rules enforced here (deterministic code, proposal section 4):
 """
 import importlib
 import logging
+import types
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
@@ -21,14 +22,15 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from securespec.context import ChangedFile, DictSource, build_context
-from securespec.context.tools import RepoContext, ToolError
-from securespec.github_client import GitHubClient, GitHubError, load_pr_task, parse_pr_url
+from securespec.context.tools import RepoContext
+from securespec.github_client import GitHubClient, build_token_provider, installation_id_from, load_pr_task, parse_pr_url
 from securespec.pipeline import DerivationRun
 from securespec.report import build_report, render_review_body
 from securespec.review import confirmed_requirements
 from securespec.schemas import DerivedRequirement, Source, Verdict, VerificationResult
 from securespec.service import db
 from securespec.service.alerts import send_alerts_for
+from securespec.service.errors import user_message
 from securespec.service.settings import ServiceSettings
 from securespec.verify.budget import RunBudget
 from securespec.verify.invariants import enforce
@@ -105,13 +107,18 @@ def load_verifier(path: str) -> tuple[Verifier, str | None]:
 
 
 # ---------------------------------------------------------------- helpers
+def make_github_client_factory(app_settings, svc: ServiceSettings) -> Callable[[], GitHubClient]:
+    """The one place that builds a GitHub client from the settings (GitHub App when registered, else the PAT). Used by the worker
+    for the jobs and by the API for the early check of a pull request URL."""
+    creds = types.SimpleNamespace(github_token=app_settings.github_token, github_app_id=svc.github_app_id,
+                                  github_private_key_path=svc.github_private_key_path)
+    return lambda: GitHubClient(build_token_provider(creds, installation_id_from(svc.github_installation_id)))
+
+
 def safe_error(e: BaseException) -> str:
-    """Text that may be shown to the user. Unknown exceptions are never echoed."""
-    if type(e).__name__ in ("SoftTimeLimitExceeded", "TimeoutError"):
-        return "the run timed out"
-    if isinstance(e, (GitHubError, ToolError, ValueError)):
-        return f"{type(e).__name__}: {str(e)[:300]}"
-    return "internal error; see the server log"
+    """Text that may be shown to the user: a short plain sentence (securespec.service.errors). The technical detail stays in
+    the server log, which the callers write with the run id."""
+    return user_message(e)
 
 
 def fail_run(deps: Deps, run_id: str, message: str) -> None:
