@@ -207,3 +207,63 @@ def test_every_api_call_in_the_ui_fits_the_real_client_signature():
             sig.bind(None, *[None] * len(node.args), **{k.arg: None for k in node.keywords if k.arg})
             checked += 1
     assert checked >= 8
+
+
+# ---------------------------------------------------------------- polished screens
+def test_plain_md_leaves_no_markdown_construct_alive():
+    out = render.plain_md(EVIL + " [a](http://x) *b* `c` https://x.example")
+    for ch in "![]()<>*`:":
+        assert ch not in out.replace("\\" + ch, "")                            # every special character is backslash-escaped
+
+
+def test_review_screen_shows_step_two_cards_and_the_selected_count(monkeypatch):
+    run = {"id": "run-1", "status": "awaiting_confirmation", "warnings": [EVIL],
+           "derivation": {"capabilities": [EVIL], "requirements": [
+               item("v5.0.0-8.2.1", "Mandatory"), item("v5.0.0-8.2.2", "Mandatory"), item("v5.0.0-8.4.1", "Recommended", False),
+               item("v5.0.0-9.9.9", "Not applicable", False)]}}
+    at = make(monkeypatch, FakeApi(run))
+    assert not at.exception
+    html = " ".join(m.value for m in at.markdown)
+    assert "Step 2 of 4" in html
+    assert any("2** of 3 requirements selected" in m.value for m in at.markdown)         # count next to the button
+    assert "Mandatory (2)" in [s.value for s in at.subheader] and "Recommended (1)" in [s.value for s in at.subheader]
+    # model text (reason, warnings, capabilities) never reaches a markdown element as a live image or tag
+    assert all("evil.example" not in m.value or "\\" in m.value for m in at.markdown)
+    assert all("![x](https" not in w.value for w in at.warning) and all("<script" not in c.value.replace("\\<", "") for c in at.caption)
+    assert at.expander[0].label.startswith("Not applicable or process-only (1)")
+    assert not any(e.proto.expanded for e in at.expander)                                 # collapsed by default
+    assert any(b.label == "Confirm and verify" for b in at.button)
+
+
+def test_confirm_button_is_disabled_when_nothing_or_too_much_is_selected(monkeypatch):
+    run = {"id": "run-1", "status": "awaiting_confirmation", "warnings": [],
+           "derivation": {"capabilities": [], "requirements": [item("v5.0.0-8.2.1", "Recommended", False)]}}
+    at = make(monkeypatch, FakeApi(run))
+    assert [b for b in at.button if b.label == "Confirm and verify"][0].disabled
+
+
+def test_report_keeps_the_disclaimer_the_cards_and_plain_text_findings(monkeypatch):
+    rep = {"run_id": "run-1", "status": "done", "error": EVIL, "warnings": [EVIL], "assumptions": ["gateway auth"],
+           "counts": {"Violated": 1, "Insufficient Evidence": 1, "Satisfied": 1},
+           "findings": [{"asvs_id": "v5.0.0-8.2.1", "verdict": "Violated", "severity": "High", "cwe": "CWE-639",
+                         "requirement_text": "t", "source": "llm", "flags": ["f"], "explanation": EVIL,
+                         "evidence": [{"file": "a![x](https://evil.example).py", "start_line": 3, "end_line": 3, "quoted_code": "return x"}],
+                         "missing_context": ["m"], "suggested_fix": "fix"}],
+           "context": {"files_analysed": ["snippet.py"], "files_not_analysed": [], "unresolved": [], "files_read": [], "searches": 0},
+           "not_verified": []}
+    at = make(monkeypatch, FakeApi({"id": "run-1", "status": "done"}, rep))
+    assert not at.exception
+    assert any(i.value == "Not a penetration test. Satisfied is not a guarantee; Insufficient Evidence needs a human." for i in at.info)
+    assert "Step 4 of 4" in " ".join(m.value for m in at.markdown)
+    assert all("evil.example" not in m.value for m in at.markdown)                        # nothing model-written is parsed as Markdown
+    assert all("![x](" not in e.value for e in at.error) and all("![x](" not in w.value for w in at.warning)
+    assert all("![x](" not in c.value for c in at.caption)                                # the file name is escaped
+    assert any(t.value == EVIL for t in at.text)                                          # the explanation itself is shown, inert
+
+
+def test_form_screen_is_step_one_and_keeps_the_privacy_notice(monkeypatch):
+    at = make(monkeypatch, FakeApi({"id": "x", "status": "queued"}), run_id=None)
+    assert not at.exception
+    assert "Step 1 of 4" in " ".join(m.value for m in at.markdown)
+    assert any(render.PRIVACY_NOTICE == i.value for i in at.info)
+    assert [b for b in at.button if b.label == "Derive requirements"][0].disabled

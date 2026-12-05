@@ -38,44 +38,65 @@ def reset() -> None:
 
 
 def fail(e: ApiError) -> None:
-    st.error(e.message)
+    st.error(render.plain_md(e.message))
 
 
 # ------------------------------------------------------------------ screens
+def stage(step: int, title: str, hint: str = "") -> None:
+    """Step indicator, page title and one muted line of help. All three are constants of this file, never model or user text."""
+    st.markdown(theme.steps(step), unsafe_allow_html=True)
+    st.header(title)
+    if hint:
+        st.caption(hint)
+
+
 def form() -> None:
-    st.header("New analysis")
-    st.info(render.PRIVACY_NOTICE)
-    ok = st.checkbox("I understand and accept this", key="privacy_ok")
-    description = st.text_area("What does the feature do? (plain language)", max_chars=5000, height=120,
-                               placeholder="An endpoint that returns an invoice by its ID to the logged-in user")
-    mode = st.radio("Code to check", ["Paste a Python/FastAPI file", "GitHub pull request URL"], horizontal=True)
-    code = pr_url = None
-    if mode.startswith("Paste"):
-        code = st.text_area("Python code (one file, up to 200 lines)", height=300)
-    else:
-        pr_url = st.text_input("Pull request URL", placeholder="https://github.com/owner/repo/pull/12")
-    level = st.selectbox("ASVS level to verify against", [1, 2, 3], help="Level 1 is the default.")
-    post_review = st.checkbox("Post the result as a comment on the pull request", disabled=mode.startswith("Paste"),
-                              help="One comment-only review. It cannot approve or block the merge.")
-    raw = st.text_area("Assumptions (one per line, optional)", height=80,
-                       help="Example: authentication is enforced by an API gateway. Assumptions are shown in the "
-                            "report but are never treated as evidence and never turn a requirement into Satisfied.")
+    stage(1, "New analysis", "Describe a feature and add its code. Ship It? lists the ASVS security requirements that apply, "
+                             "you confirm them, and each one is checked against the code.")
+    with st.container(key="si_privacy"):
+        st.subheader("Before you start")
+        st.info(render.PRIVACY_NOTICE)
+        ok = st.checkbox("I understand and accept this", key="privacy_ok")
+    with st.container(key="si_describe"):
+        st.subheader("1. Describe the feature")
+        description = st.text_area("What does the feature do? (plain language)", max_chars=5000, height=120,
+                                   placeholder="An endpoint that returns an invoice by its ID to the logged-in user",
+                                   help="Say what the feature does and who may use it. Specific descriptions give better requirements.")
+    with st.container(key="si_code"):
+        st.subheader("2. Add the code")
+        mode = st.radio("Code to check", ["Paste a Python/FastAPI file", "GitHub pull request URL"], horizontal=True)
+        code = pr_url = None
+        if mode.startswith("Paste"):
+            code = st.text_area("Python code (one file, up to 200 lines)", height=300)
+        else:
+            pr_url = st.text_input("Pull request URL", placeholder="https://github.com/owner/repo/pull/12")
+    with st.container(key="si_options"):
+        st.subheader("3. Options")
+        level = st.selectbox("ASVS level to verify against", [1, 2, 3], help="Level 1 is the default.")
+        post_review = st.checkbox("Post the result as a comment on the pull request", disabled=mode.startswith("Paste"),
+                                  help="One comment-only review. It cannot approve or block the merge.")
+        raw = st.text_area("Assumptions (one per line, optional)", height=80,
+                           help="Example: authentication is enforced by an API gateway. Assumptions are shown in the "
+                                "report but are never treated as evidence and never turn a requirement into Satisfied.")
+    if not ok:
+        st.caption("Accept the privacy notice above to enable the button.")
     if st.button("Derive requirements", type="primary", disabled=not ok):
         try:
             assumptions = render.split_assumptions(raw)
             run_id = api().create_run(description.strip(), (code or "").strip("\n") or None, (pr_url or "").strip() or None,
                                       level, assumptions, post_review and not mode.startswith("Paste"))
         except (ApiError, ValueError) as e:
-            st.error(e.message if isinstance(e, ApiError) else str(e))
+            st.error(render.plain_md(e.message if isinstance(e, ApiError) else str(e)))
             return
         st.session_state.update(run_id=run_id, wait_started=time.time())
         st.rerun()
 
 
 def waiting(run: dict) -> None:
-    st.header("Working")
-    st.write(render.progress_text(run["status"]) + " ...")
-    st.caption("This page updates by itself. You can close it and come back to the same run.")
+    stage(3 if run["status"] == "verifying" else 1, "Working", "This page updates by itself. You can close it and come back to the same run.")
+    with st.container(key="si_working"):
+        st.subheader(render.progress_text(run["status"]) + " ...")
+        st.text(f"Run {run['id'][:8]}")
     if time.time() - st.session_state.get("wait_started", time.time()) > MAX_WAIT_SECONDS:
         st.error("This is taking longer than expected. Check the service logs.")
         return
@@ -84,38 +105,52 @@ def waiting(run: dict) -> None:
 
 
 def review(run: dict) -> None:
-    st.header("Confirm the requirements to verify")
+    stage(2, "Confirm the requirements to verify",
+          "Only the requirements you tick are verified, at most 12 per run. Mandatory ones are ticked for you; "
+          "use Demote, Promote or Remove if the list is not right.")
     for w in run.get("warnings", []):
-        st.warning(w)
+        st.warning(render.plain_md(w))
     d = run["derivation"]
     if d.get("capabilities"):
-        st.caption("Detected capabilities: " + ", ".join(d["capabilities"]))
-    st.write("Only requirements you confirm are verified. At most 12 can be confirmed per run.")
+        st.caption("Detected capabilities: " + render.plain_md(", ".join(d["capabilities"])))
     groups = render.requirement_groups(d)
     ids = []
-    for cls in ("Mandatory", "Recommended"):
+    for cls, tag, hint in (("Mandatory", "man", "Applies to this feature. Ticked by default."),
+                           ("Recommended", "rec", "Useful, but optional. Tick to verify it too.")):
         st.subheader(f"{cls} ({len(groups[cls])})")
+        st.caption(hint)
+        if not groups[cls]:
+            st.caption("None.")
         for item in groups[cls]:
             r, rid = item["requirement"], item["requirement"]["asvs_id"]
             ids.append(rid)
-            cols = st.columns([0.06, 0.64, 0.30])
-            cols[0].checkbox("verify", key=f"sel_{rid}", value=item["confirmed"] or cls == "Mandatory",
-                             label_visibility="collapsed")
-            with cols[1]:
-                st.text(f"{rid}  (level {r['level']})\n{r['text']}")
-                st.text(f"Why: {item['reason']}" + (f"\nTriggered by: \"{item['trigger_phrase']}\"" if item["trigger_phrase"] else ""))
-            with cols[2]:
-                action = "demote" if cls == "Mandatory" else "promote"
-                if st.button(action.capitalize(), key=f"{action}_{rid}"):
-                    _edit(run["id"], action, rid)
-                if st.button("Remove", key=f"remove_{rid}"):
-                    _edit(run["id"], "remove", rid)
+            with st.container(key=f"rq_{tag}_{rid}"):
+                cols = st.columns([0.05, 0.75, 0.20])
+                cols[0].checkbox("verify", key=f"sel_{rid}", value=item["confirmed"] or cls == "Mandatory",
+                                 label_visibility="collapsed")
+                with cols[1]:
+                    with st.container(key=f"id_{rid}"):
+                        st.text(f"{rid}  ·  level {r['level']}")
+                    st.text(r["text"])
+                    with st.container(key=f"mu_{rid}"):
+                        st.text(f"Why: {item['reason']}" + (f"\nTriggered by: \"{item['trigger_phrase']}\"" if item["trigger_phrase"] else ""))
+                with cols[2]:
+                    action = "demote" if cls == "Mandatory" else "promote"
+                    if st.button(action.capitalize(), key=f"{action}_{rid}"):
+                        _edit(run["id"], action, rid)
+                    if st.button("Remove", key=f"remove_{rid}"):
+                        _edit(run["id"], "remove", rid)
     with st.expander(f"Not applicable or process-only ({len(groups['Not applicable'])}): listed, never verified"):
         for item in groups["Not applicable"]:
             st.text(f"{item['requirement']['asvs_id']}: {item['reason']}")
     chosen = [i for i in ids if st.session_state.get(f"sel_{i}")]
-    st.write(f"{len(chosen)} selected")
-    if st.button("Confirm and verify", type="primary", disabled=not chosen or len(chosen) > 12):
+    with st.container(key="si_confirmbar"):
+        left, right = st.columns([3, 1])
+        left.markdown(f"**{len(chosen)}** of {len(ids)} requirements selected (maximum 12)")
+        if len(chosen) > 12:
+            left.caption("Untick some requirements: at most 12 can be verified in one run.")
+        confirm = right.button("Confirm and verify", type="primary", disabled=not chosen or len(chosen) > 12)
+    if confirm:
         try:
             api().confirm(run["id"], chosen)
         except ApiError as e:
@@ -148,6 +183,7 @@ def _feedback_buttons(run_id: str, asvs_id: str) -> None:
 
 def dashboard() -> None:
     st.header("Dashboard")
+    st.caption("Totals across all analyses on this service.")
     try:
         stats, runs = api().stats(), api().list_runs()
     except ApiError as e:
@@ -168,7 +204,7 @@ def dashboard() -> None:
         st.markdown("**Analyses per day**")
         per_day = render.runs_per_day(runs)
         if per_day:
-            st.area_chart({k[5:]: v for k, v in per_day.items()}, color=theme.MINT_DARK, height=210)      # "11-28", not the year
+            st.area_chart({k[5:]: v for k, v in per_day.items()}, color=theme.ACCENT, height=210)      # "11-28", not the year
         else:
             st.caption("No analyses yet.")
     right.markdown(theme.panel("Verdicts", theme.donut(verdicts, "findings")), unsafe_allow_html=True)
@@ -194,11 +230,11 @@ def report(run: dict) -> None:
     except ApiError as e:
         fail(e)
         return
-    st.header("Report")
+    stage(4, "Report", "One card per verdict, then one section per requirement. Open a finding to see why and which lines.")
     if rep.get("error"):
-        st.error("The run failed: " + rep["error"])
+        st.error("The run failed: " + render.plain_md(rep["error"]))
     for w in rep["warnings"]:
-        st.warning(w)
+        st.warning(render.plain_md(w))
     c = rep["counts"]
     total = sum(c.values())
     a, b, s = st.columns(3)
@@ -208,30 +244,38 @@ def report(run: dict) -> None:
                                render.share(c.get("Insufficient Evidence", 0), total)), unsafe_allow_html=True)
     s.markdown(theme.stat_card("Satisfied", c.get("Satisfied", 0), "findings", "evidence found, not a guarantee", "mint",
                                render.share(c.get("Satisfied", 0), total)), unsafe_allow_html=True)
-    st.caption("Not a penetration test. Satisfied is not a guarantee; Insufficient Evidence needs a human.")
+    st.info("Not a penetration test. Satisfied is not a guarantee; Insufficient Evidence needs a human.")
     if rep["assumptions"]:
-        st.subheader("Developer assumptions (never evidence)")
-        for x in rep["assumptions"]:
-            st.text("- " + x)
+        with st.expander(f"Developer assumptions ({len(rep['assumptions'])}): never evidence"):
+            for x in rep["assumptions"]:
+                st.text("- " + x)
+    if rep["findings"]:
+        st.subheader(f"Findings ({len(rep['findings'])})")
     for f in rep["findings"]:
         sev = f" · {f['severity']}" if f.get("severity") else ""
         with st.expander(f"{render.verdict_label(f['verdict'])} · {f['asvs_id']}{sev}", expanded=f["verdict"] == "Violated"):
+            st.caption("Requirement")
             st.text(f["requirement_text"])
-            st.text(f"Basis: {f['source']}" + (f" | {f['cwe']}" if f.get("cwe") else "") +
-                    (f" | flags: {', '.join(f['flags'])}" if f["flags"] else ""))
             if f["explanation"]:
+                st.caption("Explanation")
                 st.text(f["explanation"])
-            _feedback_buttons(run["id"], f["asvs_id"])
+            if f["evidence"]:
+                st.caption("Evidence")
             for e in f["evidence"]:
-                st.caption(f"{e['file']} lines {e['start_line']}-{e['end_line']}")
+                st.caption(f"{render.plain_md(e['file'])} lines {e['start_line']}-{e['end_line']}")
                 st.code(render.numbered(e["quoted_code"], e["start_line"]), language=None)
             if f["missing_context"]:
-                st.write("Missing context (a person should check):")
+                st.caption("Missing context (a person should check)")
                 for m in f["missing_context"]:
                     st.text("- " + m)
             if f.get("suggested_fix"):
-                st.write("Suggested fix (unverified):")
+                st.caption("Suggested fix (unverified)")
                 st.text(f["suggested_fix"])
+            with st.container(key=f"mu_basis_{f['asvs_id']}"):
+                st.text(f"Basis: {f['source']}" + (f" | {f['cwe']}" if f.get("cwe") else "") +
+                        (f" | flags: {', '.join(f['flags'])}" if f["flags"] else ""))
+            st.caption("Was this finding useful?")
+            _feedback_buttons(run["id"], f["asvs_id"])
     cx = rep["context"]
     with st.expander("What was analysed"):
         st.text("Files analysed: " + (", ".join(cx["files_analysed"]) or "none"))
@@ -244,11 +288,13 @@ def report(run: dict) -> None:
         with st.expander(f"Not verified ({len(rep['not_verified'])})"):
             for n in rep["not_verified"]:
                 st.text(f"{n['asvs_id']} ({n['requirement_class']}): {n['reason']}")
-    st.download_button("Download report (Markdown)", api().report_markdown(run["id"]), file_name="shipit-report.md",
+    st.subheader("Export and next steps")
+    d1, d2, _spacer = st.columns([1, 1, 2])
+    d1.download_button("Download report (Markdown)", api().report_markdown(run["id"]), file_name="shipit-report.md",
                        mime="text/markdown")
-    st.download_button("Download report (JSON)", json.dumps(rep, indent=2), file_name="shipit-report.json",
+    d2.download_button("Download report (JSON)", json.dumps(rep, indent=2), file_name="shipit-report.json",
                        mime="application/json")
-    left, right = st.columns(2)
+    left, right, _more = st.columns([1, 1, 2])
     if left.button("New analysis"):
         reset()
         st.rerun()
@@ -289,7 +335,7 @@ def main() -> None:
             reset()
         return
     info, action = st.columns([5, 1])
-    info.caption(f"Run {run_id[:8]}")
+    info.text(f"Run {run_id[:8]}")
     if action.button("New analysis", key="new_analysis_top"):
         reset()
         st.rerun()

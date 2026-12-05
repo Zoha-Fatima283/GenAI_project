@@ -1,4 +1,5 @@
 """Pure helpers for the interface (no Streamlit import, so they are easy to test)."""
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -11,6 +12,15 @@ PRIVACY_NOTICE = (
 )
 IN_PROGRESS = {"queued": "Waiting for a worker", "deriving": "Deriving the applicable ASVS requirements",
                "verifying": "Verifying the confirmed requirements"}
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()<>#+!|~$&:])")
+
+
+def plain_md(text: object) -> str:
+    """Backslash-escape every Markdown-significant ASCII character, for the places Streamlit always parses as Markdown
+    (st.warning, st.error, st.caption). The reader then sees the text exactly as written; no link, image or autolink can form."""
+    return _MD_SPECIAL.sub(r"\\\1", str(text))
 
 
 def numbered(code: str, start_line: int) -> str:
