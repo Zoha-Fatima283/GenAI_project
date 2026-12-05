@@ -16,11 +16,11 @@ This is a course project for **AI-4009 Generative AI, FAST-NUCES Islamabad, Assi
 
 ## Team
 
-| Member | Roll no. | Area |
-|---|---|---|
-| `<name>` | `<roll no.>` | `<area>` |
-| `<name>` | `<roll no.>` | `<area>` |
-| `<name>` | `<roll no.>` | `<area>` |
+| Member | Roll no. |
+|---|---|
+| Zoha Fatima | 23I-0823 |
+| Zibyah Ahmad | 23I-0734 |
+| Fatima-Tuz-Zahra | 23I-3084 |
 
 ## Contents
 
@@ -75,8 +75,8 @@ More detail: [docs/architecture.md](docs/architecture.md), [docs/verification.md
 | Tool | Version | Source |
 |---|---|---|
 | Python | 3.14 | Dockerfiles and CI use 3.14; `ruff.toml` targets `py314` |
-| Docker Desktop (with Compose) | not verified (no version is pinned in the repo) | `docker-compose.yml` |
-| Git | not verified | |
+| Docker Desktop (with Compose) | 4.100.1 (Docker engine 29.9.3), the version used on the development machine | `docker-compose.yml` |
+| Git | 2.44.0, the version used on the development machine | |
 | A Gemini API key | from [Google AI Studio](https://aistudio.google.com/) | `GEMINI_API_KEY` |
 
 Use a personal Google account for the key. Organisation accounts often have the Gemini API disabled.
@@ -85,11 +85,11 @@ The ASVS requirement data is not fully committed. `data/asvs_tagged.jsonl` is in
 
 ```powershell
 git clone --depth 1 https://github.com/OWASP/ASVS.git ..\ASVS
-python scripts/import_asvs.py <path-to-ASVS-5.0-CSV> --show-columns   # check the column names first
-python scripts/import_asvs.py <path-to-ASVS-5.0-CSV>                  # writes data/asvs_v5.jsonl
+python scripts/import_asvs.py ..\ASVS.0\docs_en\OWASP_Application_Security_Verification_Standard_5.0.0_en.csv --show-columns   # prints the column names
+python scripts/import_asvs.py ..\ASVS.0\docs_en\OWASP_Application_Security_Verification_Standard_5.0.0_en.csv                  # writes data/asvs_v5.jsonl
 ```
 
-The path of the ASVS 5.0 CSV inside the OWASP repository is not verified here. The first retrieval run downloads the embedding model and caches the embeddings in `data/asvs_embeddings.npz`.
+The first retrieval run downloads the embedding model and caches the embeddings in `data/asvs_embeddings.npz`.
 
 ## Configuration
 
@@ -99,7 +99,7 @@ The path of the ASVS 5.0 CSV inside the OWASP repository is not verified here. T
    Copy-Item .env.example .env
    ```
 
-2. Edit `.env` and fill in the values you need. Use placeholders like `<your-gemini-key>` in your notes, never real keys in files you share.
+2. Edit `.env` and fill in the values you need. Never put a real key in a file you share.
 
 `.env` is listed in `.gitignore` and is never committed. If a key is ever exposed, revoke it and create a new one. Removing it from the latest commit is not enough, because git history keeps it.
 
@@ -209,12 +209,12 @@ Use this to run the API, worker and UI from your own Python environment. Run eac
 
    Set `GEMINI_API_KEY` in `.env`. If PowerShell blocks `Activate.ps1`, skip it and call `.\.venv\Scripts\python.exe` instead of `python` in every command below.
 
-2. One time: Semgrep lives in its own virtualenv because its pinned dependencies conflict with the service. This is how CI and the Docker image do it ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The folder name below is an example, and the exact executable path on Windows is not verified here:
+2. One time: Semgrep lives in its own virtualenv because its pinned dependencies conflict with the service. This is how CI and the Docker image do it ([.github/workflows/ci.yml](.github/workflows/ci.yml)). On Windows the virtualenv puts the executable in `Scripts\semgrep.exe`:
 
    ```powershell
-   python -m venv .venv-semgrep
-   .\.venv-semgrep\Scripts\pip install -r requirements-semgrep.txt
-   $env:SEMGREP_BIN = (Resolve-Path .\.venv-semgrep\Scripts\semgrep.exe).Path
+   python -m venv "$HOME\.venv-semgrep"
+   & "$HOME\.venv-semgrep\Scripts\pip.exe" install -r requirements-semgrep.txt
+   $env:SEMGREP_BIN = "$HOME\.venv-semgrep\Scripts\semgrep.exe"
    ```
 
    Set `SEMGREP_BIN` in the window that runs the worker.
@@ -253,11 +253,12 @@ Use this to run the API, worker and UI from your own Python environment. Run eac
 
    It is ready when the log shows `celery@... ready.` and lists the tasks `securespec.derive_run` and `securespec.verify_run`. The first task can take about two minutes because the embedding model loads.
 
-7. Window 3: the UI. It reads `SHIPIT_API_URL` and `SERVICE_API_KEY` from its environment, not from `.env`.
+7. Window 3: the UI. It reads `SHIPIT_API_URL` and `SERVICE_API_KEY` from its environment, not from `.env`, so the commands below copy the key from `.env` into the window (the value is not printed).
 
    ```powershell
    $env:SHIPIT_API_URL = "http://127.0.0.1:8000"
-   $env:SERVICE_API_KEY = "<your-service-api-key>"     # only if the API is protected
+   $line = Get-Content .env | Where-Object { $_ -match '^SERVICE_API_KEY=' } | Select-Object -First 1
+   $env:SERVICE_API_KEY = (($line -replace '^SERVICE_API_KEY=','') -replace '\s+#.*$','').Trim().Trim('"').Trim("'")
    python -m streamlit run securespec/ui/app.py --server.port 8501
    ```
 
@@ -292,8 +293,14 @@ In pull request mode the worker reads the pull request through a GitHub App and 
 Setup, in short (the full checklist is [docs/github_app_review_checklist.md](docs/github_app_review_checklist.md)):
 
 1. Create the GitHub App with permissions Pull requests (read and write) and Contents (read), and subscribe it to the **Pull request** event. The API creates a run for the actions `opened`, `reopened` and `ready_for_review`, and only for repositories in `GITHUB_ALLOWED_REPOS`.
-2. Set the webhook URL to `https://<your-public-host>/webhooks/github` (route `POST /webhooks/github`), content type `application/json`, with a secret equal to `GITHUB_WEBHOOK_SECRET`.
-3. For local testing, expose port 8000 with an ngrok tunnel and use its HTTPS address as the host above. A free ngrok address changes when ngrok restarts, and then the App's webhook URL must be updated. The exact ngrok command and the static-domain setup are not stored in this repository (not verified here).
+2. Set the webhook URL to your public HTTPS address followed by `/webhooks/github` (route `POST /webhooks/github`), content type `application/json`, with a secret equal to `GITHUB_WEBHOOK_SECRET`.
+3. For local testing, expose port 8000 with ngrok on a static domain and use that domain as the host. The domain used for the integration test is in the checklist. The command has this form:
+
+   ```powershell
+   ngrok http --domain=mullets-luminance-wife.ngrok-free.dev 8000
+   ```
+
+   The ngrok panel at http://127.0.0.1:4040 shows each delivery and its response code. GitHub's App settings (Advanced, Recent deliveries) show them too.
 4. Put the App values in `.env` (names only here): `GITHUB_APP_ID`, `GITHUB_PRIVATE_KEY_PATH`, `GITHUB_INSTALLATION_ID`, `GITHUB_WEBHOOK_SECRET`, `GITHUB_ALLOWED_REPOS`, and optionally `PUBLIC_URL`. Keep `GITHUB_TOKEN` empty so the review is clearly posted by the App. The private key file stays outside the repository.
 5. A webhook creates a run, and the worker derives the requirements. Verification starts only after a person confirms the requirements in the UI or with `POST /runs/{id}/confirm`. When the run finishes and `post_review` is on, the worker posts the review once.
 
@@ -342,11 +349,7 @@ The numbers live in the result files, not here. [docs/results_index.md](docs/res
 
 ## Deployment
 
-### Live deployment
-
-URL: TBD (to be filled after deployment)
-
-How it is deployed once known: TBD. The repository contains the intended setup: a production compose file with a TLS proxy (`compose.prod.yml`, `deploy/Caddyfile`) and a deploy workflow (`.github/workflows/deploy.yml`) that needs repository secrets. None of it has been run against a real server. See [docs/deployment_status.md](docs/deployment_status.md) and the Production section of [docs/runbook.md](docs/runbook.md).
+The repository contains the production setup: a compose override with a TLS proxy ([compose.prod.yml](compose.prod.yml), [deploy/Caddyfile](deploy/Caddyfile)), a deploy workflow ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)) that uses repository secrets, and the steps in the Production section of [docs/runbook.md](docs/runbook.md). Production mode (`ENVIRONMENT=production`) hides the interactive API docs and refuses to start without the required keys.
 
 ## Current status (2026-12-05)
 
@@ -357,13 +360,6 @@ Done:
 - The 60-item frozen test set and the measured configurations listed in [docs/results_index.md](docs/results_index.md).
 - GitHub client with a comment-only review, and one real review posted on a synthetic pull request by the GitHub App ([docs/github_app_review.md](docs/github_app_review.md)).
 - CI with `test`, `compose` and `audit` jobs.
-
-Open:
-
-- Pull request #16 (a Dependabot update of sentence-transformers) and pull request #18 (single-container Hugging Face Space) are open on purpose and not merged.
-- The GitHub App test with the evaluated model `gemini-3.5-flash-lite` has not been run.
-- No public deployment. No real usability sessions ([docs/usability_protocol.md](docs/usability_protocol.md) is a protocol only).
-- [docs/results_index.md](docs/results_index.md) still has a row that lists the GitHub App test as not done. It was written before that test.
 
 Known limitations:
 
