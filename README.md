@@ -14,6 +14,65 @@ Design rule: the model proposes facts and judgements. Only deterministic code va
 
 This is a course project for **AI-4009 Generative AI, FAST-NUCES Islamabad, Assignment 4**. It is a review aid, not a penetration test. Satisfied is not a guarantee, and Insufficient Evidence needs a human.
 
+## GenAI techniques used
+
+Each technique has three lines: what it does, where it lives, and why it is in the project. Only what the code does is listed.
+
+**1. LLM requirement derivation (Gemini, google-genai)**
+- **What:** Gemini turns the feature text into capability tags (for example "authentication"). Later, for each ASVS requirement that retrieval found, Gemini says whether it applies and quotes the phrase from your text that triggered it. Plain code then checks that the phrase really appears in your text, and sorts the requirements into Mandatory, Recommended or Not applicable. There is no model call in that last sorting step.
+- **Where:** [securespec/capabilities.py](securespec/capabilities.py), [securespec/judge.py](securespec/judge.py), [securespec/classify.py](securespec/classify.py), [securespec/pipeline.py](securespec/pipeline.py), model wrapper [securespec/llm.py](securespec/llm.py).
+- **Why:** developers do not know which of the ASVS requirements apply to their feature. The model reads the text, and the code keeps it honest.
+
+**2. Retrieval (RAG) over the ASVS catalogue**
+- **What:** before the model judges anything, the ASVS 5.0.0 catalogue is searched with BM25 (keywords) and dense embeddings (`BAAI/bge-small-en-v1.5`), merged with reciprocal rank fusion, and narrowed by the capability tags. Only these retrieved requirements go to the judge, and IDs the model invents are dropped. A cross-encoder reranker (`BAAI/bge-reranker-base`) is implemented, but it is **off by default**: the service and the recorded derivation evaluation ran without it.
+- **Where:** [securespec/retrieval.py](securespec/retrieval.py), [securespec/derive.py](securespec/derive.py), [securespec/rerank.py](securespec/rerank.py).
+- **Why:** the model only sees real requirements from the catalogue, so it cannot make up an ASVS ID. It also keeps the prompt small.
+
+**3. LLM code verification**
+- **What:** for each requirement you confirm, a Gemini agent reads the code and submits one finding: a verdict (Satisfied, Violated or Insufficient Evidence), an explanation, and the line ranges that back it up.
+- **Where:** [securespec/verify/agent.py](securespec/verify/agent.py), [securespec/verify/engine.py](securespec/verify/engine.py), prompts in [securespec/verify/prompts.py](securespec/verify/prompts.py).
+- **Why:** deciding whether a control is really there needs reading code in context, which fixed rules cannot do. The quoted lines let a person check the claim.
+
+**4. Tool-using agent**
+- **What:** the agent works in a loop and can call read-only tools: `get_file`, `get_slice`, `list_routes`, `resolve_dependency`, `find_definition`, `find_callers`, `search_repo` and `get_semgrep_findings`, then `submit_finding` once. It has no tool that changes anything or reaches the network. For a pull request, the repository at the head commit is downloaded once as a zip through the GitHub client, and the tools read from that copy in memory. They do not make one GitHub call per file. For a pasted file, the tools read the pasted text.
+- **What A1 to A3 and S change:** **S** is the full tool. **A1** gives the agent the changed files in the prompt but no read tools (`max_tool_calls=0`), so it cannot follow code into other files. **A2** takes one agent answer as it is, with no evidence validator and no verifier. **A3** runs the full tool but replaces every Insufficient Evidence with the agent's own Satisfied or Violated claim, or Satisfied if it made none.
+- **Where:** tools in [securespec/verify/agent.py](securespec/verify/agent.py) and [securespec/context/tools.py](securespec/context/tools.py), GitHub download in [securespec/github_client/source.py](securespec/github_client/source.py), configurations in [securespec/verify/bench.py](securespec/verify/bench.py).
+- **Why:** a control is often in another file (a dependency, a router, a middleware). Letting the agent look it up is how it can find or rule out a control. The ablations A1 to A3 test whether each part is needed.
+
+**5. Independent verifier (`VERIFIER_MODEL`)**
+- **What:** after the agent makes a Satisfied or Violated claim, a second, separate prompt (sent to the `VERIFIER_MODEL` model) gets the code and the claim and must reach the same verdict and say the quoted lines support it. A Violated claim also needs a second agent sample that finds the same problem, unless Semgrep confirms it.
+- **Where:** `verify_claim` in [securespec/verify/agent.py](securespec/verify/agent.py), `produce_claim` in [securespec/verify/engine.py](securespec/verify/engine.py).
+- **Why:** one model call can be wrong or can be talked into something. A second check lowers the chance that one bad answer becomes a verdict.
+
+**6. Deterministic guardrails ("AI proposes, deterministic code decides")**
+- **What:** the model never sets the final verdict. The **evidence validator** checks that the quoted lines are really the code at those lines, inside the analysed files, and are executable code, not a comment or a string. **`decide()`** applies the decision table (Table 8 of the proposal) plus extra safety rules. **`enforce()`** runs in the job layer on every verifier's output and re-checks the evidence again. A Violated claim without valid quoted evidence becomes Insufficient Evidence, and a Satisfied is refused when the deciding code may sit in a file that was not read.
+- **Where:** [securespec/verify/evidence.py](securespec/verify/evidence.py), [securespec/verify/decide.py](securespec/verify/decide.py), [securespec/verify/invariants.py](securespec/verify/invariants.py), description in [docs/verification.md](docs/verification.md).
+- **Why:** a model can sound sure and be wrong. Code that re-checks every claim means the tool says "Insufficient Evidence" instead of inventing certainty.
+
+**7. Prompt versions and compared configurations**
+- **What:** the prompts are versioned (`agent-v1`, `verifier-v1`), and every result carries the flag `prompt:agent-v1/verifier-v1` with the model name. The configurations compared on the test set:
+  - **B1:** Semgrep only, no model.
+  - **B2:** one LLM prompt with the code and the requirement.
+  - **B3:** Semgrep findings plus one LLM prompt.
+  - **A1, A2, A3:** S with one part removed (see technique 4).
+  - **S:** the full tool.
+- **Where:** [securespec/verify/prompts.py](securespec/verify/prompts.py), [securespec/verify/bench.py](securespec/verify/bench.py), numbers in [docs/results_index.md](docs/results_index.md). This README does not say that S is better than B2.
+- **Why:** a version in every result shows which prompt produced it, and the baselines show what each part adds.
+
+**8. Prompt-injection testing**
+- **What:** hostile code (comments, strings, fake markers, hidden Unicode characters, inert code that looks like a check) is used to try to make the tool return Satisfied. It was run offline against a scripted model that obeys the attacker, and once against the real models.
+- **Where:** [docs/prompt_injection.md](docs/prompt_injection.md), live results [docs/results_injection_live.md](docs/results_injection_live.md) and [docs/results_injection_live_attempt2.md](docs/results_injection_live_attempt2.md), tests in [tests/test_verify_agent.py](tests/test_verify_agent.py) and [tests/test_verify_injection_extra.py](tests/test_verify_injection_extra.py).
+- **Why:** the tool reads code written by other people, and that code is hostile input. Some rows of the live run were API errors, so read the files before quoting them.
+
+**9. AI-assisted evaluation (and its limits)**
+- **What:** the test items and their labels were drafted by an AI assistant and confirmed by exploit tests. They were **not** labelled by independent humans. In the rating study, two AI raters (Claude and Gemini) rated 30 decisions of the applicability judge, instead of human raters, with the teacher's approval.
+- **Where:** [docs/human_rating/](docs/human_rating/) (the folder name is historical; the raters are AIs), [docs/ai_tool_declaration.md](docs/ai_tool_declaration.md), [docs/results_index.md](docs/results_index.md).
+- **Why:** there were no human labellers. **No claim of inter-annotator agreement is made.**
+
+**Not GenAI.** B1 is a rules baseline: Semgrep with 19 ASVS-mapped rules ([securespec/verify/semgrep_runner.py](securespec/verify/semgrep_runner.py), `securespec/verify/rules/`). The classifier that sorts requirements, the evidence validator, `decide()` and `enforce()` are ordinary deterministic code with no model call.
+
+**Why not just ask a plain LLM?** B2 does exactly that: one prompt, no tools, no checking, and the model's verdict is used as given. Ship It? only reports a Violated or Satisfied verdict when quoted lines can be checked against the real code, and otherwise says Insufficient Evidence. B2 and S were both measured on the same 60 items; read [docs/results_comparison_test.md](docs/results_comparison_test.md) for what each did.
+
 ## Team
 
 | Member | Roll no. |
@@ -24,20 +83,21 @@ This is a course project for **AI-4009 Generative AI, FAST-NUCES Islamabad, Assi
 
 ## Contents
 
-1. [Architecture](#architecture)
-2. [Prerequisites](#prerequisites)
-3. [Configuration](#configuration)
-4. [Run with Docker Compose](#run-with-docker-compose)
-5. [Run on the host (db and redis in Docker)](#run-on-the-host-db-and-redis-in-docker)
-6. [Using the app](#using-the-app)
-7. [GitHub App and pull request review](#github-app-and-pull-request-review)
-8. [Tests and checks](#tests-and-checks)
-9. [Evaluation](#evaluation)
-10. [Deployment](#deployment)
-11. [Current status](#current-status-2026-12-05)
-12. [Repository layout](#repository-layout)
-13. [AI tool declaration](#ai-tool-declaration)
-14. [Security](#security)
+1. [GenAI techniques used](#genai-techniques-used)
+2. [Architecture](#architecture)
+3. [Prerequisites](#prerequisites)
+4. [Configuration](#configuration)
+5. [Run with Docker Compose](#run-with-docker-compose)
+6. [Run on the host (db and redis in Docker)](#run-on-the-host-db-and-redis-in-docker)
+7. [Using the app](#using-the-app)
+8. [GitHub App and pull request review](#github-app-and-pull-request-review)
+9. [Tests and checks](#tests-and-checks)
+10. [Evaluation](#evaluation)
+11. [Deployment](#deployment)
+12. [Current status](#current-status-2026-12-05)
+13. [Repository layout](#repository-layout)
+14. [AI tool declaration](#ai-tool-declaration)
+15. [Security](#security)
 
 ## Architecture
 
