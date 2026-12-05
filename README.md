@@ -335,7 +335,7 @@ Use this to run the API, worker and UI from your own Python environment. Run eac
 
 ## Demo run
 
-For a demonstration on this machine, three scripts in `scripts/` (Windows PowerShell, from the repository root) start, check and stop everything. Prerequisites are the same as for "Run on the host": Docker Desktop running, the virtual environment with the requirements installed, and a filled-in `.env`. The scripts read secrets from the git-ignored `.env` through the application and never print them.
+For a demonstration on this machine, three scripts in `scripts/` (Windows PowerShell, from the repository root) start, check and stop everything. Prerequisites are the same as for "Run on the host": Docker Desktop running, the virtual environment with the requirements installed, and a filled-in `.env`. The scripts read secrets from the git-ignored `.env` and never print them. `SERVICE_API_KEY` must be set in `.env`: `start_demo.ps1` stops before starting anything if it is missing, and passes it to the API and UI windows as a process environment variable (the UI does not read `.env` itself).
 
 ```powershell
 $env:NGROK_DOMAIN = "your-name.ngrok-free.dev"   # your own static ngrok domain; not stored in the repository

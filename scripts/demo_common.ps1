@@ -8,12 +8,20 @@ $script:ApiUrl = "http://127.0.0.1:8000"
 $script:UiUrl = "http://127.0.0.1:8501"
 
 function Get-DotEnvValue([string]$Name) {
-    # Returns the value of NAME from .env (trailing comment and quotes removed), or $null. Never prints it.
+    # Value of NAME from .env, or $null when absent or empty. Accepts spaces around "=", optional single or double
+    # quotes, and a trailing "  # comment" on unquoted values. The caller must never print the result.
     $file = Join-Path $script:Root ".env"
     if (-not (Test-Path -LiteralPath $file)) { return $null }
-    $line = Get-Content -LiteralPath $file | Where-Object { $_ -match "^$Name=" } | Select-Object -First 1
-    if (-not $line) { return $null }
-    return (($line -replace "^$Name=", "") -replace '\s+#.*$', '').Trim().Trim('"').Trim("'")
+    $pattern = '^\s*(?:export\s+)?' + [regex]::Escape($Name) + '\s*=\s*(.*)$'
+    foreach ($line in (Get-Content -LiteralPath $file)) {
+        if ($line -notmatch $pattern) { continue }
+        $v = $Matches[1].Trim()
+        if ($v -match '^"([^"]*)"' -or $v -match "^'([^']*)'") { $v = $Matches[1] }
+        else { $v = ($v -replace '\s+#.*$', '').Trim() }
+        if ($v) { return $v }
+        return $null
+    }
+    return $null
 }
 
 function Get-LoopbackUrl([string]$Name) {
