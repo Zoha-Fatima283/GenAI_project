@@ -1,6 +1,8 @@
 # Runtime for the API and the worker. Semgrep is NOT here on purpose: it pins uvicorn/mcp/starlette and
 # conflicts with this stack, so it lives in its own environment (requirements-semgrep.txt).
 fastapi==0.165.*
+# Transitive dependency of fastapi's built-in telemetry. 1.46.0 changed get_logger() and fastapi 0.165 then raises TypeError on every request.
+opentelemetry-api<1.46
 uvicorn[standard]==0.54.*
 pydantic==2.14.*
 pydantic-settings==2.*
