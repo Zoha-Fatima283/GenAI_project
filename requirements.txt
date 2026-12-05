@@ -13,6 +13,6 @@ alembic==1.*
 psycopg[binary]==3.3.*
 pgvector==0.5.*
 rank_bm25==0.2.2
-sentence-transformers==5.*
+sentence-transformers==6.*
 PyJWT[crypto]==2.*
 google-genai==3.6.*
